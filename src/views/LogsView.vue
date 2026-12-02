@@ -9,7 +9,7 @@ import AppIcon from '../components/AppIcon.vue';
 const MAX_LINES = 5000;
 const POLL_MS = 1000;
 
-const { t, locale } = useI18n();
+const { t, te, locale } = useI18n();
 const files = ref<LogFile[]>([]);
 const loaded = ref(false);
 const selected = ref<string | null>(null);
@@ -35,13 +35,50 @@ function lineClass(l: string) {
   return '';
 }
 
+interface LogGroup {
+  /** Empty for files that belong to no module. */
+  module: string;
+  files: LogFile[];
+}
+
+const byVersionThenKind = (a: LogFile, b: LogFile) =>
+  (b.version ?? '').localeCompare(a.version ?? '', undefined, { numeric: true }) ||
+  Number(a.kind !== '') - Number(b.kind !== '') ||
+  a.kind.localeCompare(b.kind) ||
+  a.name.localeCompare(b.name);
+
+/** One group per module (alphabetical), files of other origins last. */
+const groups = computed<LogGroup[]>(() => {
+  const byModule = new Map<string, LogFile[]>();
+  for (const f of files.value) {
+    const key = f.module ?? '';
+    byModule.set(key, [...(byModule.get(key) ?? []), f]);
+  }
+  return [...byModule]
+    .sort(([a], [b]) => Number(a === '') - Number(b === '') || a.localeCompare(b))
+    .map(([module, list]) => ({ module, files: list.sort(byVersionThenKind) }));
+});
+
+const collapsed = ref(new Set<string>());
+function toggleGroup(module: string) {
+  const next = new Set(collapsed.value);
+  if (!next.delete(module)) next.add(module);
+  collapsed.value = next;
+}
+
+function kindLabel(f: LogFile) {
+  if (!f.module) return f.name;
+  const key = `logs.kinds.${f.kind || 'output'}`;
+  return te(key) ? t(key) : f.kind.charAt(0).toUpperCase() + f.kind.slice(1);
+}
+
 const fmtTime = (secs: number) =>
   new Date(secs * 1000).toLocaleString(locale.value, { dateStyle: 'short', timeStyle: 'short' });
 
 async function loadFiles() {
   files.value = await api.listLogs();
   loaded.value = true;
-  if (!selected.value && files.value.length) selected.value = files.value[0].name;
+  if (!selected.value) selected.value = groups.value[0]?.files[0]?.name ?? null;
 }
 
 async function poll() {
@@ -123,21 +160,36 @@ onUnmounted(stop);
     </div>
     <div v-else class="logs">
       <nav class="card files" :aria-label="t('logs.title')">
-        <button
-          v-for="f in files"
-          :key="f.name"
-          class="file"
-          :class="{ active: f.name === selected }"
-          :aria-current="f.name === selected"
-          :title="f.name"
-          @click="selected = f.name"
-        >
-          <AppIcon name="logs" :size="18" />
-          <span class="file-text">
-            <span class="mono name">{{ f.name }}</span>
-            <small>{{ fmtBytes(f.size) }} · {{ fmtTime(f.modified) }}</small>
-          </span>
-        </button>
+        <section v-for="g in groups" :key="g.module" class="group">
+          <button
+            class="group-head"
+            :aria-expanded="!collapsed.has(g.module)"
+            @click="toggleGroup(g.module)"
+          >
+            <AppIcon name="chevron" :size="16" class="chev" />
+            <span class="group-name">{{ g.module || t('logs.other') }}</span>
+            <span class="n">{{ g.files.length }}</span>
+          </button>
+          <div v-show="!collapsed.has(g.module)" class="group-files">
+            <button
+              v-for="f in g.files"
+              :key="f.name"
+              class="file"
+              :class="{ active: f.name === selected }"
+              :aria-current="f.name === selected"
+              :title="f.name"
+              @click="selected = f.name"
+            >
+              <AppIcon name="logs" :size="18" />
+              <span class="file-text">
+                <span class="name" :class="{ mono: !f.module }">{{ kindLabel(f) }}</span>
+                <small>
+                  <template v-if="f.version">{{ f.version }} · </template>{{ fmtBytes(f.size) }} · {{ fmtTime(f.modified) }}
+                </small>
+              </span>
+            </button>
+          </div>
+        </section>
       </nav>
 
       <section class="card view">
@@ -195,7 +247,7 @@ onUnmounted(stop);
 
 .logs {
   display: grid;
-  grid-template-columns: 260px 1fr;
+  grid-template-columns: minmax(190px, min(26%, 280px)) minmax(0, 1fr);
   gap: 16px;
   min-height: 0;
 }
@@ -203,9 +255,67 @@ onUnmounted(stop);
 .files {
   display: grid;
   align-content: start;
-  gap: 4px;
+  gap: 6px;
   padding: 8px;
   overflow-y: auto;
+}
+
+.group,
+.group-files {
+  display: grid;
+  gap: 2px;
+}
+
+.group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+}
+
+.group-head:hover {
+  background: var(--surface-2);
+}
+
+.chev {
+  flex: none;
+  color: var(--ink-3);
+  transition: transform var(--dur) var(--ease);
+}
+
+.group-head[aria-expanded='false'] .chev {
+  transform: rotate(-90deg);
+}
+
+.group-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-head .n {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.group-files .file {
+  padding-left: 18px;
 }
 
 .file {
@@ -262,6 +372,7 @@ onUnmounted(stop);
 
 .view-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 12px;
@@ -269,7 +380,7 @@ onUnmounted(stop);
 }
 
 .grow {
-  flex: 1;
+  flex: 1 1 180px;
 }
 
 .out {

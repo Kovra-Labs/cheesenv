@@ -45,16 +45,16 @@ watch(
     <aside class="side">
       <div class="brand">
         <img :src="logoUrl" alt="" width="38" height="38" />
-        <div>
+        <div class="brand-text">
           <strong>CheesEnv</strong>
           <span>{{ t('app.tagline') }}</span>
         </div>
       </div>
 
       <nav class="nav" :aria-label="t('app.menu')">
-        <RouterLink v-for="item in nav" :key="item.key" :to="item.to" class="nav-link">
+        <RouterLink v-for="item in nav" :key="item.key" :to="item.to" class="nav-link" :data-tip="t(`nav.${item.key}`)">
           <AppIcon :name="item.icon" :size="20" />
-          <span>{{ t(`nav.${item.key}`) }}</span>
+          <span class="collapsible">{{ t(`nav.${item.key}`) }}</span>
           <Transition name="pop">
             <span v-if="item.key === 'services' && runningCount" class="count">{{ runningCount }}</span>
           </Transition>
@@ -65,17 +65,17 @@ watch(
         <Transition name="fade">
           <p v-if="store.panelSetup" class="setup hint" role="status">
             <AppIcon name="download" :size="16" />
-            <span>
+            <span class="collapsible">
               {{ t('app.panelSetup', { name: store.panelSetup.name }) }}
               <span v-if="store.panelSetup.stage === 'download'" class="mono">{{ fmtBytes(store.panelSetup.downloaded) }}</span>
             </span>
           </p>
         </Transition>
-        <div class="status" :class="{ on: runningCount }">
+        <div class="status" :class="{ on: runningCount }" :data-tip="runningCount ? t('app.running', { n: runningCount }) : t('app.idle')">
           <span class="pulse" aria-hidden="true" />
-          <span>{{ runningCount ? t('app.running', { n: runningCount }) : t('app.idle') }}</span>
+          <span class="collapsible">{{ runningCount ? t('app.running', { n: runningCount }) : t('app.idle') }}</span>
         </div>
-        <p v-if="store.info" class="mono ver">v{{ store.info.version }} · {{ store.info.platform }}</p>
+        <p v-if="store.info" class="mono ver collapsible">v{{ store.info.version }} · {{ store.info.platform }}</p>
       </div>
     </aside>
 
@@ -147,7 +147,7 @@ watch(
   filter: drop-shadow(0 4px 10px rgb(196 154 0 / 0.3));
 }
 
-.brand div {
+.brand-text {
   display: grid;
   line-height: 1.2;
 }
@@ -302,6 +302,79 @@ watch(
   padding: 0 14px;
   color: var(--ink-3);
   font-size: 12px;
+}
+
+/* Narrow windows: the sidebar becomes an icon rail; labels stay readable by
+   screen readers and show as a tooltip on hover or keyboard focus. */
+@media (max-width: 1080px) {
+  .shell {
+    grid-template-columns: 76px 1fr;
+  }
+
+  .side {
+    padding: 22px 12px 18px;
+  }
+
+  .brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .brand-text,
+  .collapsible {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .nav-link,
+  .status,
+  .setup {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .nav-link::before {
+    left: -12px;
+  }
+
+  .status {
+    position: relative;
+    height: 40px;
+  }
+
+  .count {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 18px;
+  }
+
+  [data-tip]:hover::after,
+  .nav-link:focus-visible::after {
+    content: attr(data-tip);
+    position: absolute;
+    left: calc(100% + 14px);
+    top: 50%;
+    z-index: 30;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--surface);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: var(--shadow-md);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
 }
 
 .main {

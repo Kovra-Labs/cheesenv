@@ -9,6 +9,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import '@xterm/xterm/css/xterm.css';
 import { api, events } from '../api';
 import { errorText, toast } from '../store';
+import { formatCombo, matchShortcut, terminalKeys } from '../terminalKeys';
 import AppIcon from '../components/AppIcon.vue';
 
 // Kept alive by App.vue: shells keep running while other pages are open.
@@ -48,22 +49,55 @@ function fitActive() {
   if (entry && stage.value?.offsetWidth) entry.fit.fit();
 }
 
-/** Clipboard shortcuts that do not clash with the shell's Ctrl+C / Ctrl+V. */
-function clipboardKeys(term: Terminal) {
-  term.attachCustomKeyEventHandler((e) => {
-    if (e.type !== 'keydown' || !e.ctrlKey || !e.shiftKey) return true;
-    if (e.code === 'KeyC') {
-      const text = term.getSelection();
+const keyText = (combo: string) => (combo ? formatCombo(combo) : '—');
+
+function cycleTab(step: number) {
+  const i = tabs.findIndex((x) => x.key === active.value);
+  if (i >= 0) active.value = tabs[(i + step + tabs.length) % tabs.length].key;
+}
+
+/** Runs the action bound to this key press (see Settings → Terminal shortcuts). */
+function runShortcut(e: KeyboardEvent): boolean {
+  const action = matchShortcut(e);
+  if (!action) return false;
+  e.preventDefault();
+  const term = active.value !== null ? terms.get(active.value)?.term : undefined;
+  switch (action) {
+    case 'copy': {
+      const text = term?.getSelection();
       if (text) navigator.clipboard.writeText(text).catch(() => {});
-    } else if (e.code === 'KeyV') {
+      break;
+    }
+    case 'paste':
       navigator.clipboard
         .readText()
-        .then((text) => term.paste(text))
+        .then((text) => term?.paste(text))
         .catch(() => {});
-    } else {
-      return true;
-    }
-    e.preventDefault();
+      break;
+    case 'newTab':
+      requestTab(null);
+      break;
+    case 'closeTab':
+      if (active.value !== null) closeTab(active.value);
+      break;
+    case 'nextTab':
+      cycleTab(1);
+      break;
+    case 'prevTab':
+      cycleTab(-1);
+      break;
+    case 'clear':
+      term?.clear();
+      break;
+  }
+  return true;
+}
+
+/** Bound keys never reach the shell; the page handler does not run them twice. */
+function shortcutKeys(term: Terminal) {
+  term.attachCustomKeyEventHandler((e) => {
+    if (!matchShortcut(e)) return true;
+    if (e.type === 'keydown' && runShortcut(e)) e.stopPropagation();
     return false;
   });
 }
@@ -92,7 +126,7 @@ async function openTab(project: string | null) {
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(el);
-  clipboardKeys(term);
+  shortcutKeys(term);
   terms.set(key, { term, fit });
   fit.fit();
 
@@ -195,13 +229,16 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="page term-page">
+  <div class="page term-page" @keydown="runShortcut">
     <header class="page-head">
       <div>
         <h1>{{ t('terminal.title') }}</h1>
         <p>{{ t('terminal.subtitle') }}</p>
       </div>
-      <span class="hint">{{ t('terminal.keys') }}</span>
+      <span class="hint">
+        {{ t('terminal.keys', { copy: keyText(terminalKeys.copy), paste: keyText(terminalKeys.paste) }) }} ·
+        <RouterLink to="/settings#terminal-keys">{{ t('terminal.customize') }}</RouterLink>
+      </span>
     </header>
 
     <div class="tabs" role="tablist" :aria-label="t('terminal.tabs')">

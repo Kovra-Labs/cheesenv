@@ -5,6 +5,22 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Added
+
+- Code Editor button on every project card that opens the project folder in
+  VS Code, Cursor, Zed, Sublime Text, PhpStorm, or another installed editor;
+  choose the editor in Settings → General.
+- Configurable terminal shortcuts (copy, paste, new tab, close tab, switch
+  tabs, clear screen) in Settings → Terminal shortcuts.
+
+### Changed
+
+- The layout adapts to small windows: the sidebar shrinks to icons, and the
+  project card buttons, the Logs toolbar, and Settings rows no longer overlap
+  or get cut off.
+- The log list is grouped by module, with clear names such as Service output,
+  Errors, and Access.
+
 ## [0.2.0] - 2026-11-27
 
 ### Added

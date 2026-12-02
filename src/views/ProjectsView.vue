@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { api, type ProjectsView } from '../api';
+import { api, isAppError, type ProjectsView } from '../api';
 import { attempt, errorText, reloadServices, toast } from '../store';
 import AppIcon from '../components/AppIcon.vue';
 
@@ -138,6 +138,15 @@ async function startServer(id: string) {
 
 const openTerminal = (name: string) => router.push({ name: 'terminal', query: { project: name } });
 
+async function openEditor(name: string) {
+  try {
+    await api.openInEditor(name);
+  } catch (e) {
+    const failed = isAppError(e) && e.code === 'SPAWN';
+    toast(failed ? t('projects.editorFailed', { name: view.value?.editor ?? '' }) : errorText(e), 'error');
+  }
+}
+
 const copyLines = () =>
   attempt(async () => {
     await navigator.clipboard.writeText((view.value?.hosts_lines ?? []).join('\n') + '\n');
@@ -271,8 +280,16 @@ onMounted(load);
             </label>
             <p v-if="p.php_missing" class="bad-name">{{ t('projects.phpMissing', { line: p.php_line }) }}</p>
           </div>
-          <div class="row">
+          <div class="row actions">
             <button class="btn" @click="openTerminal(p.name)"><AppIcon name="terminal" />{{ t('nav.terminal') }}</button>
+            <button
+              class="btn"
+              :disabled="!view.editor"
+              :title="view.editor ? t('projects.editorOpen', { name: view.editor }) : t('projects.editorNone')"
+              @click="openEditor(p.name)"
+            >
+              <AppIcon name="code" />{{ t('projects.editor') }}
+            </button>
             <button class="btn" @click="attempt(() => api.openFolder('project', p.name))">
               <AppIcon name="folder" />{{ t('common.folder') }}
             </button>
@@ -339,13 +356,35 @@ onMounted(load);
 .list {
   display: grid;
   gap: 14px;
+  container-type: inline-size;
 }
 
+/* Actions sit under the project details, and beside them once the card is
+   wide enough that the details keep room for the path and PHP picker. */
 .project {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 16px;
+  gap: 14px 16px;
   padding: 18px 20px;
+}
+
+.actions {
+  grid-column: 2;
+}
+
+.actions .primary {
+  margin-left: auto;
+}
+
+@container (min-width: 980px) {
+  .project {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .actions {
+    grid-column: auto;
+  }
 }
 
 .project:hover {
@@ -447,9 +486,4 @@ onMounted(load);
   color: var(--danger);
 }
 
-@media (max-width: 900px) {
-  .project {
-    flex-wrap: wrap;
-  }
-}
 </style>

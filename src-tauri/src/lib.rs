@@ -1,6 +1,7 @@
 mod autostart;
 mod commands;
 mod download;
+mod editors;
 mod error;
 mod extract;
 mod admin;
@@ -158,6 +159,8 @@ pub fn run() {
             commands::enable_https,
             commands::enable_low_ports,
             commands::open_project,
+            commands::list_editors,
+            commands::open_in_editor,
             commands::terminal_open,
             commands::terminal_write,
             commands::terminal_resize,

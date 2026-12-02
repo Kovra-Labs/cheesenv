@@ -38,7 +38,7 @@ CheesEnv runs on Windows, macOS, and Linux. It is free and open source under the
 - **No port fights**: CheesEnv warns when a port is taken and suggests a free one. Every service listens on your own computer only.
 - **Projects on `.test` domains**: every folder in your projects folder opens at `<folder>.test`, with a PHP version per project and optional local HTTPS.
 - **Built-in terminal**: tabs with every installed tool (`node`, `php`, `mysql`, `psql`, `redis-cli`, …) ready to use.
-- **Logs**: filter and follow the output of every service.
+- **Logs**: grouped by module; filter and follow the output of every service.
 - **System tray**: closing the window keeps your services running; quit from the tray icon to stop them all. Optionally start CheesEnv in the tray when you log in.
 - **Automatic updates** with a list of what changed, shown in your language.
 - **English and Indonesian** interface, with light, dark, and system themes and a choice of accent colours.
@@ -91,12 +91,13 @@ Every folder in `~/CheesEnv/www` is a project that opens at `<folder>.test`. Cre
 
 - **Domains**: click **Register domains** and confirm the administrator prompt once. CheesEnv adds the `.test` names to your hosts file and leaves everything else in it untouched.
 - **PHP per project**: pick a PHP version on each project card. CheesEnv starts that version together with the web server.
+- **Code editor**: **Code Editor** on a project card opens the folder in your editor. CheesEnv finds VS Code, Cursor, Windsurf, VSCodium, Zed, Sublime Text, and JetBrains IDEs (PhpStorm, WebStorm, PyCharm, IntelliJ IDEA) by itself; pick one under **Settings → General**, or leave it on automatic.
 - **HTTPS**: click **Enable HTTPS** and confirm once. Your projects then also open over `https://`. The certificate only works for `.test` and local addresses, so it cannot be misused for other websites. On Linux, install `libnss3-tools` (or `nss-tools`) so Chrome and Firefox trust it too.
 - **Ports on macOS and Linux**: projects open at `http://<folder>.test:8080/`. On Linux, **Use ports 80/443** lets you drop the `:8080`.
 
 ### Built-in terminal
 
-**Terminal** opens tabs with your usual shell, in your projects folder or straight in one project (**Terminal** on a project card). Every installed tool is ready to use without any setup. Copy with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> and paste with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>.
+**Terminal** opens tabs with your usual shell, in your projects folder or straight in one project (**Terminal** on a project card). Every installed tool is ready to use without any setup. Default shortcuts: copy <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, paste <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, new tab <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>, close tab <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd>, switch tabs <kbd>Ctrl</kbd>+<kbd>PgUp</kbd>/<kbd>PgDn</kbd>, and clear the screen <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>. Change any of them under **Settings → Terminal shortcuts**.
 
 ### Node.js and Python in your own terminal
 

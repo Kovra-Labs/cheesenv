@@ -26,6 +26,22 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Ditambahkan
+
+- Tombol Code Editor di setiap kartu project untuk membuka folder project di
+  VS Code, Cursor, Zed, Sublime Text, PhpStorm, atau editor lain yang terpasang;
+  editornya bisa dipilih di Pengaturan → Umum.
+- Pintasan keyboard terminal (salin, tempel, tab baru, tutup tab, pindah tab,
+  bersihkan layar) bisa diatur di Pengaturan → Pintasan terminal.
+
+### Diubah
+
+- Tampilan menyesuaikan jendela kecil: menu samping menjadi ikon saja, dan
+  tombol di kartu project, toolbar Log, serta baris Pengaturan tidak lagi
+  bertumpuk atau terpotong.
+- Daftar log dikelompokkan per module, dengan nama yang jelas seperti
+  Output service, Error, dan Akses.
+
 ## [0.2.0] - 2026-11-27
 
 ### Ditambahkan

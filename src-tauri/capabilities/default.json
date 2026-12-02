@@ -38,6 +38,8 @@
     "allow-enable-https",
     "allow-enable-low-ports",
     "allow-open-project",
+    "allow-list-editors",
+    "allow-open-in-editor",
     "allow-terminal-open",
     "allow-terminal-write",
     "allow-terminal-resize",

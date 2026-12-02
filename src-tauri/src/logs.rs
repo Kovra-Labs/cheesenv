@@ -14,6 +14,21 @@ pub struct LogFile {
     pub name: String,
     pub size: u64,
     pub modified: u64,
+    /// Parsed from `<module>-<version>[-<kind>].log`; `None` for other names.
+    pub module: Option<String>,
+    pub version: Option<String>,
+    /// `error`, `access`, `fpm`, …; empty for the service's own output.
+    pub kind: String,
+}
+
+/// `nginx-1.30.5-access.log` → (`nginx`, `1.30.5`, `access`). The version is
+/// the first dash-separated part starting with a digit.
+fn parse_name(name: &str) -> Option<(&str, &str, &str)> {
+    let stem = name.strip_suffix(".log")?;
+    let at = stem.match_indices('-').find(|(i, _)| stem[i + 1..].starts_with(|c: char| c.is_ascii_digit()))?.0;
+    let (module, rest) = (&stem[..at], &stem[at + 1..]);
+    let (version, kind) = rest.split_once('-').unwrap_or((rest, ""));
+    (!module.is_empty()).then_some((module, version, kind))
 }
 
 #[derive(Debug, Serialize)]
@@ -33,7 +48,15 @@ pub fn list(dir: &Path) -> Vec<LogFile> {
         .filter_map(|e| {
             let name = e.file_name().to_string_lossy().into_owned();
             let meta = e.metadata().ok()?;
+            let parsed = parse_name(&name).map(|(m, v, k)| (m.to_string(), v.to_string(), k.to_string()));
+            let (module, version, kind) = match parsed {
+                Some((m, v, k)) => (Some(m), Some(v), k),
+                None => (None, None, String::new()),
+            };
             (meta.is_file() && name.ends_with(".log")).then(|| LogFile {
+                module,
+                version,
+                kind,
                 name,
                 size: meta.len(),
                 modified: meta
@@ -107,6 +130,17 @@ mod tests {
         clear(tmp.path(), "a.log").unwrap();
         let c3 = read(tmp.path(), "a.log", Some(c2.offset)).unwrap();
         assert!(c3.reset);
+    }
+
+    #[test]
+    fn parses_module_version_and_kind() {
+        assert_eq!(parse_name("nginx-1.30.5-access.log"), Some(("nginx", "1.30.5", "access")));
+        assert_eq!(parse_name("mysql-8.4.11.log"), Some(("mysql", "8.4.11", "")));
+        assert_eq!(parse_name("php-8.4.23-fpm.log"), Some(("php", "8.4.23", "fpm")));
+        assert_eq!(parse_name("my-tool-2.0-error.log"), Some(("my-tool", "2.0", "error")));
+        assert_eq!(parse_name("cheesenv.log"), None);
+        assert_eq!(parse_name("-1.0.log"), None);
+        assert_eq!(parse_name("nginx-1.0.txt"), None);
     }
 
     #[test]

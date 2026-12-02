@@ -31,6 +31,8 @@ const COMMANDS: &[&str] = &[
     "enable_https",
     "enable_low_ports",
     "open_project",
+    "list_editors",
+    "open_in_editor",
     "terminal_open",
     "terminal_write",
     "terminal_resize",

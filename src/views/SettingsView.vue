@@ -4,19 +4,27 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { useI18n } from 'vue-i18n';
-import { api, events, type Settings } from '../api';
+import { api, events, type Editor, type Settings } from '../api';
 import { applySettings, attempt, store, toast, toastError } from '../store';
 import AppIcon, { type IconName } from '../components/AppIcon.vue';
 import ChangelogList from '../components/ChangelogList.vue';
 import ChangelogDialog from '../components/ChangelogDialog.vue';
 import { history, localizedNotes, parseChangelog, releasesBetween } from '../changelog';
+import {
+  DEFAULT_KEYS,
+  TERMINAL_ACTIONS,
+  comboFromEvent,
+  formatCombo,
+  hasCommandModifier,
+  terminalKeys,
+  type TerminalAction,
+} from '../terminalKeys';
 
 const { t, locale } = useI18n();
 const dataDir = ref(store.settings!.data_dir);
 const saving = ref(false);
 const dataDirDirty = computed(() => dataDir.value.trim() !== store.settings?.data_dir);
 const route = useRoute();
-const terminalSection = ref<HTMLElement | null>(null);
 
 const isWindows = computed(() => store.info?.platform.startsWith('windows') ?? false);
 const binDir = computed(() => store.info?.bin_dir ?? '');
@@ -60,6 +68,13 @@ const themes: { value: Settings['theme']; icon: IconName }[] = [
 ];
 const accents: Settings['accent'][] = ['cheese', 'blue', 'teal', 'violet'];
 
+const editors = ref<Editor[]>([]);
+/** A saved editor that is no longer installed shows as automatic, which is what opens. */
+const editorChoice = computed(() => {
+  const id = store.settings?.editor ?? '';
+  return editors.value.some((e) => e.id === id) ? id : '';
+});
+
 /** Language, theme and toggles apply immediately. */
 async function patch(update: Partial<Settings>) {
   await attempt(async () => applySettings(await api.updateSettings(update)));
@@ -70,6 +85,49 @@ async function toggleLaunchAtLogin(input: HTMLInputElement) {
   await patch({ launch_at_login: input.checked });
   input.checked = store.settings?.launch_at_login ?? false;
 }
+
+/** Shortcut being recorded: the next key combination pressed on its button. */
+const recording = ref<TerminalAction | null>(null);
+const customKeys = computed(() => store.settings?.terminal_keys ?? {});
+
+/** `null` restores the default; `''` turns the shortcut off. */
+async function saveKey(action: TerminalAction, combo: string | null) {
+  const next = { ...customKeys.value };
+  if (combo === null || combo === DEFAULT_KEYS[action]) delete next[action];
+  else next[action] = combo;
+  await patch({ terminal_keys: next });
+}
+
+function recordKey(action: TerminalAction, e: KeyboardEvent) {
+  if (recording.value !== action || e.key === 'Tab') return;
+  e.preventDefault();
+  e.stopPropagation();
+  const plain = !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
+  if (plain && e.key === 'Escape') {
+    recording.value = null;
+    return;
+  }
+  if (plain && (e.key === 'Backspace' || e.key === 'Delete')) {
+    recording.value = null;
+    saveKey(action, '');
+    return;
+  }
+  const combo = comboFromEvent(e);
+  if (!combo) return; // a modifier on its own: keep listening
+  if (!hasCommandModifier(combo)) {
+    toast(t('settings.keysNeedModifier'), 'error');
+    return;
+  }
+  const taken = TERMINAL_ACTIONS.find((a) => a !== action && terminalKeys.value[a] === combo);
+  if (taken) {
+    toast(t('settings.keysTaken', { action: t(`settings.keyActions.${taken}`) }), 'error');
+    return;
+  }
+  recording.value = null;
+  saveKey(action, combo);
+}
+
+const keyText = (combo: string) => (combo ? formatCombo(combo) : t('settings.keysNone'));
 
 const historyDialog = ref<InstanceType<typeof ChangelogDialog> | null>(null);
 
@@ -116,9 +174,10 @@ async function installUpdate() {
 }
 
 onMounted(async () => {
-  if (route.hash === '#terminal') {
+  api.listEditors().then((list) => (editors.value = list), toastError);
+  if (route.hash) {
     await nextTick();
-    terminalSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.getElementById(route.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   unlisten = await events.updateProgress((p) => {
     const mb = (n: number) => (n / 1048576).toFixed(1);
@@ -220,6 +279,26 @@ async function saveDataDir() {
             <AppIcon v-if="store.settings?.accent === a" name="check" :size="16" />
           </label>
         </div>
+      </div>
+
+      <div class="set-row">
+        <div class="set-text">
+          <label for="editor-select"><strong>{{ t('settings.editor') }}</strong></label>
+          <span class="hint">{{ t('settings.editorHint') }}</span>
+        </div>
+        <select
+          id="editor-select"
+          class="select"
+          :value="editorChoice"
+          :disabled="!editors.length"
+          @change="patch({ editor: ($event.target as HTMLSelectElement).value })"
+        >
+          <option v-if="!editors.length" value="">{{ t('settings.editorNone') }}</option>
+          <template v-else>
+            <option value="">{{ t('settings.editorAuto', { name: editors[0].name }) }}</option>
+            <option v-for="e in editors" :key="e.id" :value="e.id">{{ e.name }}</option>
+          </template>
+        </select>
       </div>
     </section>
 
@@ -334,7 +413,7 @@ async function saveDataDir() {
       </label>
     </section>
 
-    <section id="terminal" ref="terminalSection" class="card group">
+    <section id="terminal" class="card group">
       <div class="group-head">
         <span class="tile"><AppIcon name="terminal" /></span>
         <div>
@@ -362,6 +441,49 @@ async function saveDataDir() {
       </div>
     </section>
 
+    <section id="terminal-keys" class="card group">
+      <div class="group-head">
+        <span class="tile"><AppIcon name="zap" /></span>
+        <div>
+          <h2>{{ t('settings.keys') }}</h2>
+          <p class="hint">{{ t('settings.keysHint') }}</p>
+        </div>
+        <span class="spacer" />
+        <button v-if="Object.keys(customKeys).length" class="btn sm" @click="patch({ terminal_keys: {} })">
+          <AppIcon name="restart" :size="16" />{{ t('settings.keysResetAll') }}
+        </button>
+      </div>
+      <div v-for="a in TERMINAL_ACTIONS" :key="a" class="set-row">
+        <div class="set-text">
+          <strong>{{ t(`settings.keyActions.${a}`) }}</strong>
+        </div>
+        <div class="row nowrap">
+          <button
+            v-if="a in customKeys"
+            class="btn sm ghost icon-only"
+            :title="t('settings.keysReset', { key: formatCombo(DEFAULT_KEYS[a]) })"
+            :aria-label="t('settings.keysReset', { key: formatCombo(DEFAULT_KEYS[a]) })"
+            @click="saveKey(a, null)"
+          >
+            <AppIcon name="restart" :size="16" />
+          </button>
+          <button
+            class="key-btn"
+            :class="{ recording: recording === a, off: !terminalKeys[a] }"
+            :aria-label="`${t(`settings.keyActions.${a}`)}: ${recording === a ? t('settings.keysPress') : keyText(terminalKeys[a])}`"
+            @click="recording = recording === a ? null : a"
+            @keydown="recordKey(a, $event)"
+            @keyup="recording === a && $event.preventDefault()"
+            @blur="recording === a && (recording = null)"
+          >
+            <span v-if="recording === a">{{ t('settings.keysPress') }}</span>
+            <kbd v-else class="mono">{{ keyText(terminalKeys[a]) }}</kbd>
+          </button>
+        </div>
+      </div>
+      <p class="hint">{{ t('settings.keysTip') }}</p>
+    </section>
+
     <section v-if="store.info" class="card about">
       <img :src="logoUrl" alt="" width="56" height="56" />
       <div>
@@ -380,6 +502,39 @@ async function saveDataDir() {
 </template>
 
 <style scoped>
+.key-btn {
+  min-width: 168px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.key-btn:hover {
+  border-color: var(--ink-3);
+}
+
+.key-btn kbd {
+  font-size: 13px;
+}
+
+.key-btn.off {
+  color: var(--ink-3);
+}
+
+.key-btn.recording {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
 .narrow {
   max-width: 860px;
 }
@@ -402,9 +557,10 @@ async function saveDataDir() {
 
 .set-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
+  gap: 14px 20px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
 }
@@ -415,6 +571,7 @@ async function saveDataDir() {
 
 .set-text {
   display: grid;
+  flex: 1 1 220px;
   gap: 2px;
 }
 

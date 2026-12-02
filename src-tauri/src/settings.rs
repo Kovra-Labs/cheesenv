@@ -26,6 +26,11 @@ pub struct Settings {
     pub check_updates: bool,
     /// Start CheesEnv (hidden in the tray) when the user logs in.
     pub launch_at_login: bool,
+    /// Code editor for projects (see `editors`); empty: the first one found.
+    pub editor: String,
+    /// Terminal shortcuts changed from their defaults (see `TERMINAL_ACTIONS`):
+    /// action → `Ctrl+Shift+KeyC` (a `KeyboardEvent.code`), or empty for none.
+    pub terminal_keys: BTreeMap<String, String>,
     pub services: BTreeMap<String, ServiceSettings>,
     /// Default version per runtime module (e.g. `node` → `26.13.1`).
     pub runtimes: BTreeMap<String, String>,
@@ -43,11 +48,31 @@ impl Default for Settings {
             auto_restart: true,
             check_updates: true,
             launch_at_login: false,
+            editor: String::new(),
+            terminal_keys: BTreeMap::new(),
             services: BTreeMap::new(),
             runtimes: BTreeMap::new(),
             project_php: BTreeMap::new(),
         }
     }
+}
+
+/// Terminal actions with a configurable shortcut (defaults live in the UI).
+pub const TERMINAL_ACTIONS: [&str; 7] = ["copy", "paste", "newTab", "closeTab", "nextTab", "prevTab", "clear"];
+
+/// `[Ctrl+][Alt+][Shift+][Meta+]<code>` in that order, with Ctrl, Alt or Meta,
+/// so plain typing never triggers a shortcut. Empty means "no shortcut".
+fn is_valid_shortcut(s: &str) -> bool {
+    if s.is_empty() {
+        return true;
+    }
+    let mut parts: Vec<&str> = s.split('+').collect();
+    let Some(code) = parts.pop() else { return false };
+    let code_ok = (1..=24).contains(&code.len()) && code.chars().all(|c| c.is_ascii_alphanumeric());
+    let mods = ["Ctrl", "Alt", "Shift", "Meta"];
+    let ordered = parts.windows(2).all(|w| mods.iter().position(|m| *m == w[0]) < mods.iter().position(|m| *m == w[1]));
+    let known = parts.iter().all(|p| mods.contains(p));
+    code_ok && known && ordered && parts.iter().any(|p| *p != "Shift")
 }
 
 /// Accent colours the interface ships styles for; the first is the default.
@@ -71,6 +96,9 @@ pub struct SettingsUpdate {
     pub auto_restart: Option<bool>,
     pub check_updates: Option<bool>,
     pub launch_at_login: Option<bool>,
+    pub editor: Option<String>,
+    /// Replaces every changed shortcut at once.
+    pub terminal_keys: Option<BTreeMap<String, String>>,
 }
 
 impl Settings {
@@ -124,6 +152,20 @@ impl Settings {
         }
         if let Some(v) = u.launch_at_login {
             self.launch_at_login = v;
+        }
+        if let Some(keys) = u.terminal_keys {
+            let valid = keys.len() <= TERMINAL_ACTIONS.len()
+                && keys.iter().all(|(action, key)| TERMINAL_ACTIONS.contains(&action.as_str()) && is_valid_shortcut(key));
+            if !valid {
+                return Err(AppError::InvalidInput("terminal_keys".into()));
+            }
+            self.terminal_keys = keys;
+        }
+        if let Some(editor) = u.editor {
+            if !(editor.is_empty() || crate::editors::is_known(&editor)) {
+                return Err(AppError::InvalidInput("editor".into()));
+            }
+            self.editor = editor;
         }
         Ok(())
     }
@@ -192,8 +234,17 @@ mod tests {
         assert!(s.apply(update(r#"{"language":"fr"}"#)).is_err());
         assert!(s.apply(update(r#"{"data_dir":"relative"}"#)).is_err());
         assert!(s.apply(update(r#"{"accent":"neon"}"#)).is_err());
+        assert!(s.apply(update(r#"{"editor":"/usr/bin/evil"}"#)).is_err());
         assert_eq!(s, Settings::default(), "rejected updates change nothing");
         s.apply(update(r#"{"accent":"teal","launch_at_login":true}"#)).unwrap();
         assert_eq!((s.accent.as_str(), s.launch_at_login), ("teal", true));
+        s.apply(update(r#"{"editor":"zed"}"#)).unwrap();
+        assert_eq!(s.editor, "zed");
+        s.apply(update(r#"{"terminal_keys":{"copy":"Ctrl+Alt+KeyC","clear":""}}"#)).unwrap();
+        assert_eq!(s.terminal_keys.len(), 2);
+        for bad in [r#"{"rm":"Ctrl+KeyR"}"#, r#"{"copy":"KeyC"}"#, r#"{"copy":"Shift+KeyC"}"#, r#"{"copy":"Shift+Ctrl+KeyC"}"#, r#"{"copy":"Ctrl+Key C"}"#, r#"{"copy":"Ctrl+"}"#, r#"{"copy":"Hyper+KeyC"}"#] {
+            assert!(s.apply(update(&format!(r#"{{"terminal_keys":{bad}}}"#))).is_err(), "{bad}");
+        }
+        assert_eq!(s.terminal_keys.len(), 2, "rejected updates change nothing");
     }
 }

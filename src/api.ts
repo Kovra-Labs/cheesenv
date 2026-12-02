@@ -19,10 +19,14 @@ export interface Settings {
   auto_restart: boolean;
   check_updates: boolean;
   launch_at_login: boolean;
+  /** Code editor id for projects; empty: the first one found. */
+  editor: string;
+  /** Terminal shortcuts changed from their defaults (see terminalKeys.ts). */
+  terminal_keys: Record<string, string>;
 }
 
 export type SettingsUpdate = Partial<
-  Pick<Settings, 'language' | 'theme' | 'accent' | 'data_dir' | 'auto_restart' | 'check_updates' | 'launch_at_login'>
+  Pick<Settings, 'language' | 'theme' | 'accent' | 'data_dir' | 'auto_restart' | 'check_updates' | 'launch_at_login' | 'editor' | 'terminal_keys'>
 >;
 
 export interface ModuleView {
@@ -137,6 +141,11 @@ export interface LogFile {
   name: string;
   size: number;
   modified: number;
+  /** From `<module>-<version>[-<kind>].log`; null for other names. */
+  module: string | null;
+  version: string | null;
+  /** `error`, `access`, `fpm`, …; empty for the service's own output. */
+  kind: string;
 }
 
 export interface LogChunk {
@@ -199,6 +208,13 @@ export interface ProjectsView {
   hosts_file: string;
   /** Lines to add to the hosts file by hand. */
   hosts_lines: string[];
+  /** Name of the code editor projects open in; null when none is installed. */
+  editor: string | null;
+}
+
+export interface Editor {
+  id: string;
+  name: string;
 }
 
 export interface TerminalExit {
@@ -264,6 +280,9 @@ export const api = {
   /** Writes the `.test` domains to the hosts file (administrator prompt). */
   syncHosts: () => invoke<void>('sync_hosts'),
   openProject: (name: string) => invoke<void>('open_project', { name }),
+  /** Code editors installed on this computer. */
+  listEditors: () => invoke<Editor[]>('list_editors'),
+  openInEditor: (name: string) => invoke<void>('open_in_editor', { name }),
   /** PHP release line for a project (`8.3`), or null for the newest. */
   setProjectPhp: (name: string, line: string | null) => invoke<ProjectsView>('set_project_php', { name, line }),
   /** Creates and trusts the local CA (administrator prompt), then serves HTTPS. */

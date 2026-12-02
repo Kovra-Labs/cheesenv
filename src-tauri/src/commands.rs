@@ -12,7 +12,7 @@ use crate::settings::{ServiceSettings, Settings, SettingsUpdate};
 use crate::state::AppState;
 use crate::supervisor::Status;
 use crate::terminal::Terminals;
-use crate::{autostart, hosts, logs, panel, projects, runtimes, terminal, tls, tray};
+use crate::{autostart, editors, hosts, logs, panel, projects, runtimes, terminal, tls, tray};
 
 pub const EVENT_SERVICE_STATUS: &str = "service-status";
 pub const EVENT_SERVICES_CHANGED: &str = "services-changed";
@@ -866,6 +866,8 @@ pub struct ProjectsView {
     hosts_file: String,
     /// Lines to add by hand when the admin prompt is not available.
     hosts_lines: Vec<String>,
+    /// Name of the code editor projects open in (`None`: none found).
+    editor: Option<&'static str>,
 }
 
 fn web_servers(layout: &crate::paths::Layout) -> Vec<InstalledModule> {
@@ -1064,6 +1066,7 @@ async fn projects_view(state: &AppState) -> ProjectsView {
         })
         .collect();
     ProjectsView {
+        editor: editors::resolve(&state.settings().editor).map(|e| e.name),
         hosts_synced: hosts::in_sync(&domains),
         hosts_file: hosts::hosts_path().display().to_string(),
         hosts_lines: domains.iter().map(|d| format!("127.0.0.1 {d}")).collect(),
@@ -1186,6 +1189,20 @@ pub async fn open_project(app: AppHandle, state: State<'_, AppState>, name: Stri
         None => format!("http://{domain}:{port}/"),
     };
     app.opener().open_url(url, None::<&str>).map_err(|e| AppError::Internal(e.to_string()))
+}
+
+/// Code editors installed on this computer (choices for Settings).
+#[tauri::command]
+pub fn list_editors() -> Vec<editors::Editor> {
+    editors::detect()
+}
+
+/// Opens a project folder in the code editor chosen in Settings (else the first found).
+#[tauri::command]
+pub fn open_in_editor(state: State<'_, AppState>, name: String) -> Cmd<()> {
+    let project = find_project(&state.layout(), &name)?;
+    let editor = editors::resolve(&state.settings().editor).ok_or_else(|| AppError::NotFound("code editor".into()))?;
+    editor.open(std::path::Path::new(&project.path))
 }
 
 // ---------- terminal ----------
