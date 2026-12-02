@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.3.0] - 2026-12-02
+
 ### Ditambahkan
 
 - Tombol Code Editor di setiap kartu project untuk membuka folder project di
