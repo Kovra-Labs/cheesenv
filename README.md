@@ -56,7 +56,6 @@ CheesEnv runs on Windows, macOS, and Linux. It is free and open source under the
 | Python | Runtime | 3.15, 3.14 | Windows, macOS, Linux |
 | Composer (with its own PHP CLI) | Tools | 2 | Windows, macOS, Linux |
 | Git (portable) | Tools | 2.56 | Windows, macOS, Linux |
-| Docker CLI (client only; needs Docker Desktop or another engine) | Tools | 29 | Windows, macOS, Linux |
 | MySQL | Database | 8.4 LTS | Windows, macOS 15+, Linux x64 |
 | MariaDB | Database | 12.3 LTS, 11.8 LTS | Windows, Linux x64 |
 | PostgreSQL | Database | 18, 17 | Windows, macOS, Linux |
@@ -105,7 +104,7 @@ Every folder in `~/CheesEnv/www` is a project that opens at `<folder>.test`. Cre
 
 ### Tools in your own terminal
 
-After installing a module with commands (Node.js, Python, PHP, Composer, Git, Docker CLI), CheesEnv asks whether to add it to your global `PATH`. Say yes and `node`, `php`, `git`, `docker`, … work in every terminal; you can change this later with **Add to PATH** / **Remove from PATH** in the Module Hub. On Windows the folder goes into your user `PATH` (no admin rights); on macOS and Linux a marked line is added to your shell start-up files. **Settings → Terminal (PATH)** can do the same, or shows a line to add by hand, for example:
+After installing a module with commands (Node.js, Python, PHP, Composer, Git), CheesEnv asks whether to add it to your global `PATH`. Say yes and `node`, `php`, `git`, … work in every terminal; you can change this later with **Add to PATH** / **Remove from PATH** in the Module Hub. On Windows the folder goes into your user `PATH` (no admin rights); on macOS and Linux a marked line is added to your shell start-up files. **Settings → Terminal (PATH)** can do the same, or shows a line to add by hand, for example:
 
 ```bash
 export PATH="$HOME/CheesEnv/bin:$PATH"          # bash/zsh: add to ~/.bashrc or ~/.zshrc
@@ -131,7 +130,7 @@ CheesEnv has no account, no analytics, and sends no information about you or you
 
 - check for a new version of the app on GitHub when it starts (turn this off in **Settings**);
 - read the signed module list from `kovra-labs.github.io`;
-- download the modules you choose to install from their official sources (for example php.net, nodejs.org, GitHub, download.docker.com), and on Windows the Visual C++ Redistributable from Microsoft when you agree to install it.
+- download the modules you choose to install from their official sources (for example php.net, nodejs.org, GitHub), and on Windows the Visual C++ Redistributable from Microsoft when you agree to install it.
 
 These servers receive the usual details of a download (your IP address and the file requested) under their own privacy policies.
 

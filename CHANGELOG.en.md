@@ -5,6 +5,14 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Removed
+
+- The Docker CLI and Docker Compose modules are removed from the Module Hub.
+  Versions already installed are removed automatically when the app opens,
+  together with their commands on PATH and CheesEnv's entries in Docker's
+  configuration (`~/.docker/config.json`). Docker Desktop and other Docker
+  installs are not touched.
+
 ## [0.4.3] - 2026-12-06
 
 ### Fixed

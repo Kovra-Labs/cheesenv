@@ -26,6 +26,13 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Dihapus
+
+- Modul Docker CLI dan Docker Compose dihapus dari Module Hub. Versi yang
+  sudah terpasang dihapus otomatis saat aplikasi dibuka, termasuk perintahnya
+  di PATH dan entri CheesEnv di konfigurasi Docker (`~/.docker/config.json`).
+  Docker Desktop atau instalasi Docker lain tidak disentuh.
+
 ## [0.4.3] - 2026-12-06
 
 ### Diperbaiki

@@ -253,7 +253,7 @@ export default {
     launchAtLogin: 'CheesEnv terbuka di tray saat Anda login, lalu menjalankan service yang diatur jalan otomatis.',
     storage: 'Penyimpanan',
     terminal: 'Terminal (PATH)',
-    terminalHint: 'Perintah yang ditambahkan ke PATH dari Module Hub (Node.js, PHP, Git, Docker, Composer, …) ada di folder ini. Masukkan folder ini ke PATH sekali agar bisa dipakai di terminal mana pun.',
+    terminalHint: 'Perintah yang ditambahkan ke PATH dari Module Hub (Node.js, PHP, Git, Composer, …) ada di folder ini. Masukkan folder ini ke PATH sekali agar bisa dipakai di terminal mana pun.',
     pathOn: 'Sudah di PATH',
     pathOff: 'Belum di PATH',
     pathAuto: 'Tambahkan ke PATH otomatis',

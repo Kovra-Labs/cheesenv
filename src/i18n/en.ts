@@ -255,7 +255,7 @@ const en: typeof id = {
     launchAtLogin: 'CheesEnv opens in the tray when you log in, then starts the services set to start automatically.',
     storage: 'Storage',
     terminal: 'Terminal (PATH)',
-    terminalHint: 'Commands added to PATH from the Module Hub (Node.js, PHP, Git, Docker, Composer, …) live in this folder. Put it on your PATH once to use them in any terminal.',
+    terminalHint: 'Commands added to PATH from the Module Hub (Node.js, PHP, Git, Composer, …) live in this folder. Put it on your PATH once to use them in any terminal.',
     pathOn: 'On your PATH',
     pathOff: 'Not on your PATH',
     pathAuto: 'Add to PATH automatically',

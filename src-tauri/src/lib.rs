@@ -1,6 +1,5 @@
 mod autostart;
 mod commands;
-mod docker_plugins;
 mod download;
 mod editors;
 mod error;
@@ -16,6 +15,7 @@ mod paths;
 mod ports;
 mod projects;
 mod registry;
+mod retired;
 mod runtimes;
 mod secrets;
 mod settings;
@@ -99,11 +99,11 @@ pub fn run() {
 
             // Built-in panels: installed/updated in the background on every start.
             commands::spawn_panel_setup(handle.clone());
-            // Shims and Docker CLI plugins made by an older version.
+            // Retired modules and shims made by an older version.
             {
                 let state = handle.state::<AppState>();
+                retired::cleanup(&state);
                 runtimes::refresh(&state.layout(), &state.settings().runtimes);
-                commands::sync_docker_plugins(&state);
             }
 
             // Auto-start services flagged by the user (PRD §4 service manager).
