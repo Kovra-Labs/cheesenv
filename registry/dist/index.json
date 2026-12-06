@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-11-27T12:24:35.725Z",
+  "updated": "2026-12-06T06:48:51.617Z",
   "modules": [
     {
       "name": "apache",
@@ -10,7 +10,7 @@
         "id": "Apache HTTP Server dengan dukungan .htaccess dan PHP-FPM"
       },
       "latest": "2.4.71",
-      "manifest_sha256": "aaf2fdfbde9af56ffceaa30914dc31f2a1258bfc9d5e84a72a53f8d2ca67d289",
+      "manifest_sha256": "5e883aa53dc846508932d7e8e1c4e1d7ab66b5655d7705d1e0aaeea69efcb692",
       "license": "Apache-2.0",
       "homepage": "https://httpd.apache.org"
     },
@@ -25,6 +25,30 @@
       "manifest_sha256": "78b5024f09da97dc6a2ef517b93061e1e7c42d32296f62cf5bc5456b189b5c10",
       "license": "MIT",
       "homepage": "https://getcomposer.org"
+    },
+    {
+      "name": "docker",
+      "category": "tools",
+      "description": {
+        "en": "Docker CLI (client only): talks to Docker Desktop, a remote engine or a DOCKER_HOST",
+        "id": "Docker CLI (klien saja): terhubung ke Docker Desktop, engine remote atau DOCKER_HOST"
+      },
+      "latest": "29.10.1",
+      "manifest_sha256": "e2e96beb8f474b88595f7de5aaf38e9a8a59449d9e0ef146300557f372db589f",
+      "license": "Apache-2.0",
+      "homepage": "https://docs.docker.com/engine/reference/commandline/cli/"
+    },
+    {
+      "name": "git",
+      "category": "tools",
+      "description": {
+        "en": "Git version control (portable: MinGit on Windows, dugite-native on macOS/Linux)",
+        "id": "Version control Git (portabel: MinGit di Windows, dugite-native di macOS/Linux)"
+      },
+      "latest": "2.56.1",
+      "manifest_sha256": "492748c3943903ac0c3cf761e282068f312c1c2211509e28089f30f8036f4809",
+      "license": "GPL-2.0-only",
+      "homepage": "https://git-scm.com"
     },
     {
       "name": "mariadb",
@@ -61,7 +85,7 @@
         "id": "MySQL Community Server (LTS)"
       },
       "latest": "8.4.11",
-      "manifest_sha256": "2de3772d8c941696d8f36378b5fd8f07f30075a74cd7b8abad316fa69ee3f966",
+      "manifest_sha256": "97eb6d18c22d4f24f3a20ff8d3bb96e07d01264cfeb75f691ef3bca5f1d5005e",
       "license": "GPL-2.0",
       "homepage": "https://www.mysql.com",
       "companions": [
@@ -112,7 +136,7 @@
         "id": "Runtime PHP (PHP-FPM; FastCGI di Windows), multi-versi"
       },
       "latest": "8.4.23",
-      "manifest_sha256": "dfcb7b359b05f68546ea3b64641a7ddd0b159c5b35b876e0a7a558bb7051475e",
+      "manifest_sha256": "80f45048e9a2586dd6a41b84ceee34f5261c009fefebb094c4bc32c6bbcc24b4",
       "license": "PHP-3.01",
       "homepage": "https://www.php.net"
     },

@@ -70,5 +70,6 @@
   },
   "config_templates": {
     "my.cnf": "[mysqld]\nbasedir={{prefix}}\ndatadir={{data}}\nport={{port}}\nbind-address=127.0.0.1\nsocket={{sock}}/mysqld.sock\npid-file={{run}}/mysqld.pid\nlog-error={{logs}}/mysql-{{version}}-error.log\nmysqlx=OFF\ncharacter-set-server=utf8mb4\ncollation-server=utf8mb4_0900_ai_ci\nmax_allowed_packet=64M\n\n[client]\nport={{port}}\nsocket={{sock}}/mysqld.sock\n"
-  }
+  },
+  "vc_redist": true
 }
