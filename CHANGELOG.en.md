@@ -5,6 +5,8 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-06
+
 ### Fixed
 
 - Windows: commands added to PATH (git, node, php, python, docker, …) now

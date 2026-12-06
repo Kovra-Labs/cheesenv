@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.4.3] - 2026-12-06
+
 ### Diperbaiki
 
 - Windows: perintah yang ditambahkan ke PATH (git, node, php, python,
