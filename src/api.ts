@@ -66,7 +66,17 @@ export interface ManifestView {
   runtime: boolean;
   /** Modules installed along with it (e.g. `phpmyadmin` for MySQL). */
   companions: string[];
+  /** Commands a version puts on PATH (e.g. `php`, `git`). */
+  commands: string[];
+  /** Windows: needs the Visual C++ Redistributable, which is not installed. */
+  vc_redist_missing: boolean;
   versions: VersionView[];
+}
+
+/** CheesEnv's command folder and whether it is on the user's own PATH. */
+export interface GlobalPath {
+  dir: string;
+  on_path: boolean;
 }
 
 export interface InstallOutcome {
@@ -250,6 +260,12 @@ export const api = {
   uninstallModule: (name: string, version: string, deleteData: boolean) =>
     invoke<void>('uninstall_module', { name, version, deleteData }),
   setRuntime: (name: string, version: string | null) => invoke<void>('set_runtime', { name, version }),
+  globalPathStatus: () => invoke<GlobalPath>('global_path_status'),
+  /** Puts the command folder on PATH; with a module version, its commands become the ones used there. */
+  addToPath: (name: string | null = null, version: string | null = null) =>
+    invoke<GlobalPath>('add_to_path', { name, version }),
+  removeFromPath: () => invoke<GlobalPath>('remove_from_path'),
+  installVcRedist: () => invoke<void>('install_vc_redist'),
 
   listServices: () => invoke<ServiceInfo[]>('list_services'),
   startService: (id: string) => invoke<void>('start_service', { id }),

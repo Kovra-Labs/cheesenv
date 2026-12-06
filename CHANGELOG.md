@@ -26,6 +26,24 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Ditambahkan
+
+- Module Git (portabel) dan Docker CLI di Module Hub.
+- Setelah memasang module yang punya perintah (PHP, Node.js, Git, Docker, …),
+  CheesEnv menawarkan untuk menambahkannya ke PATH global agar bisa dipakai di
+  terminal mana pun; bisa juga dari Pengaturan → Terminal (PATH).
+- Di Windows, module yang membutuhkan Microsoft Visual C++ Redistributable
+  (PHP, Apache, MySQL) menawarkan untuk memasangnya bila belum ada.
+
+### Diubah
+
+- Installer dan aplikasi kini mencantumkan Kovra Labs sebagai penerbit.
+
+### Diperbaiki
+
+- Perintah `php` kini tersedia di luar terminal bawaan, dengan ekstensi umum
+  (openssl, mbstring, curl, …) aktif di Windows.
+
 ## [0.3.0] - 2026-12-02
 
 ### Ditambahkan

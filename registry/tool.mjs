@@ -38,8 +38,19 @@ function keygen() {
   console.log(`private key: ${keyPath} (keep offline, never commit)\npublic key:  ${pubPath}`);
 }
 
-function sign(data, fileName) {
-  const { key_id, private_pem } = JSON.parse(fs.readFileSync(keyPath, 'utf8'));
+// Read before anything is written, so a missing key never leaves dist/ with a
+// new index.json next to the old signature.
+function loadKey() {
+  if (!fs.existsSync(keyPath)) {
+    throw new Error(
+      `signing key not found: ${keyPath}\n` +
+        'Point CHEESENV_REGISTRY_KEY (or --key) at the registry key file. Nothing was written.',
+    );
+  }
+  return JSON.parse(fs.readFileSync(keyPath, 'utf8'));
+}
+
+function sign(data, fileName, { key_id, private_pem } = loadKey()) {
   const key = crypto.createPrivateKey(private_pem);
   const keyId = Buffer.from(key_id, 'hex');
   const digest = crypto.createHash('blake2b512').update(data).digest();
@@ -105,6 +116,7 @@ const cmpVersion = (a, b) => {
 };
 
 function build() {
+  const key = loadKey();
   const out = opt('out', path.join(here, 'dist'));
   fs.mkdirSync(path.join(out, 'modules'), { recursive: true });
   const modules = [];
@@ -127,7 +139,7 @@ function build() {
   }
   const index = Buffer.from(JSON.stringify({ schema: 1, updated: new Date().toISOString(), modules }, null, 2) + '\n');
   fs.writeFileSync(path.join(out, 'index.json'), index);
-  fs.writeFileSync(path.join(out, 'index.json.minisig'), sign(index, 'index.json'));
+  fs.writeFileSync(path.join(out, 'index.json.minisig'), sign(index, 'index.json', key));
   console.log(`built ${modules.length} modules into ${out}`);
 }
 
@@ -137,7 +149,7 @@ if (!cmd) {
   console.error('usage: node registry/tool.mjs <keygen|hash|build> [--key path] [--out dir]');
   process.exit(1);
 }
-Promise.resolve(cmd()).catch((e) => {
+Promise.resolve().then(cmd).catch((e) => {
   console.error(e.message);
   process.exit(1);
 });

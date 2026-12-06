@@ -4,7 +4,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { useI18n } from 'vue-i18n';
-import { api, events, type Editor, type Settings } from '../api';
+import { api, events, type Editor, type GlobalPath, type Settings } from '../api';
 import { applySettings, attempt, store, toast, toastError } from '../store';
 import AppIcon, { type IconName } from '../components/AppIcon.vue';
 import ChangelogList from '../components/ChangelogList.vue';
@@ -173,8 +173,24 @@ async function installUpdate() {
   }
 }
 
+const globalPath = ref<GlobalPath | null>(null);
+const pathBusy = ref(false);
+
+async function togglePath(on: boolean) {
+  pathBusy.value = true;
+  try {
+    globalPath.value = on ? await api.addToPath() : await api.removeFromPath();
+    toast(on ? t('settings.pathAdded') : t('settings.pathRemoved'));
+  } catch (e) {
+    toastError(e);
+  } finally {
+    pathBusy.value = false;
+  }
+}
+
 onMounted(async () => {
   api.listEditors().then((list) => (editors.value = list), toastError);
+  api.globalPathStatus().then((s) => (globalPath.value = s), toastError);
   if (route.hash) {
     await nextTick();
     document.getElementById(route.hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -430,7 +446,18 @@ async function saveDataDir() {
           </button>
         </div>
       </div>
-      <div v-for="s in pathSnippets" :key="s.code" class="field">
+      <div v-if="globalPath" class="field path-auto">
+        <span v-if="globalPath.on_path" class="badge ok"><AppIcon name="check" :size="14" />{{ t('settings.pathOn') }}</span>
+        <span v-else class="badge warn">{{ t('settings.pathOff') }}</span>
+        <button v-if="globalPath.on_path" class="btn sm ghost" :disabled="pathBusy" @click="togglePath(false)">
+          {{ t('settings.pathRemove') }}
+        </button>
+        <button v-else class="btn sm primary" :disabled="pathBusy" @click="togglePath(true)">
+          <AppIcon :name="pathBusy ? 'restart' : 'terminal'" :size="16" :class="{ spin: pathBusy }" />{{ t('settings.pathAuto') }}
+        </button>
+      </div>
+      <p v-if="globalPath && !globalPath.on_path" class="hint">{{ t('settings.pathManual') }}</p>
+      <div v-for="s in pathSnippets" v-show="!globalPath?.on_path" :key="s.code" class="field">
         <span class="hint">{{ s.label }}</span>
         <div class="code-row">
           <code>{{ s.code }}</code>
@@ -660,6 +687,13 @@ async function saveDataDir() {
 
 .end {
   justify-content: flex-end;
+}
+
+.path-auto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .code-row {

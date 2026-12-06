@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-install-vc-redist"
+description = "Enables the install_vc_redist command without any pre-configured scope."
+commands.allow = ["install_vc_redist"]
+
+[[permission]]
+identifier = "deny-install-vc-redist"
+description = "Denies the install_vc_redist command without any pre-configured scope."
+commands.deny = ["install_vc_redist"]

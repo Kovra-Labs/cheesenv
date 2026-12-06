@@ -1,0 +1,53 @@
+{
+  "name": "git",
+  "category": "tools",
+  "license": "GPL-2.0-only",
+  "homepage": "https://git-scm.com",
+  "description": {
+    "en": "Git version control (portable: MinGit on Windows, dugite-native on macOS/Linux)",
+    "id": "Version control Git (portabel: MinGit di Windows, dugite-native di macOS/Linux)"
+  },
+  "versions": [
+    {
+      "version": "2.56.1",
+      "assets": {
+        "linux-x64": {
+          "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-ubuntu-x64.tar.gz",
+          "sha256": "e5bc3e8e80b57a5bcd8da18d59b23f5b39533d19019ac1d50b0bd34f051d111d",
+          "format": "tar.gz",
+          "bin_dir": "bin"
+        },
+        "linux-arm64": {
+          "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-ubuntu-arm64.tar.gz",
+          "sha256": "8626f036e1235f5b209d8331c368d85a9790988fb21a443e5f61662a178abcb6",
+          "format": "tar.gz",
+          "bin_dir": "bin"
+        },
+        "macos-x64": {
+          "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-x64.tar.gz",
+          "sha256": "3fdb0c2f102fe0273d64b5d5fb77315c19f2b4648a154593723cb9ed98f2bc7d",
+          "format": "tar.gz",
+          "bin_dir": "bin"
+        },
+        "macos-arm64": {
+          "url": "https://github.com/desktop/dugite-native/releases/download/v2.56.1/dugite-native-v2.56.1-238326e-macOS-arm64.tar.gz",
+          "sha256": "a882ec6882416b57d212a22bac845ae27944f96cf73453a864f6a12c17863a79",
+          "format": "tar.gz",
+          "bin_dir": "bin"
+        },
+        "windows-x64": {
+          "url": "https://github.com/git-for-windows/git/releases/download/v2.56.1.windows.2/MinGit-2.56.1.2-64-bit.zip",
+          "sha256": "e9a9cad9be796c049d2bf709aadb728d85615011675b8e0c67548bda66f30d28",
+          "format": "zip",
+          "bin_dir": "cmd"
+        }
+      }
+    }
+  ],
+  "shims": {
+    "git": "bin/git"
+  },
+  "shims_windows": {
+    "git": "cmd/git.exe"
+  }
+}

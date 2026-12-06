@@ -24,10 +24,12 @@ CheesEnv runs on Windows, macOS, and Linux. It is free and open source under the
 - [Using CheesEnv](#using-cheesenv)
   - [Projects and `.test` domains](#projects-and-test-domains)
   - [Built-in terminal](#built-in-terminal)
-  - [Node.js and Python in your own terminal](#nodejs-and-python-in-your-own-terminal)
+  - [Tools in your own terminal](#tools-in-your-own-terminal)
   - [Database panels](#database-panels)
 - [Updates](#updates)
 - [Your data](#your-data)
+- [Privacy](#privacy)
+- [Code signing policy](#code-signing-policy)
 - [License](#license)
 
 ## Features
@@ -53,6 +55,8 @@ CheesEnv runs on Windows, macOS, and Linux. It is free and open source under the
 | Node.js | Runtime | 26 LTS, 24 LTS | Windows, macOS, Linux |
 | Python | Runtime | 3.15, 3.14 | Windows, macOS, Linux |
 | Composer (with its own PHP CLI) | Tools | 2 | Windows, macOS, Linux |
+| Git (portable) | Tools | 2.56 | Windows, macOS, Linux |
+| Docker CLI (client only; needs Docker Desktop or another engine) | Tools | 29 | Windows, macOS, Linux |
 | MySQL | Database | 8.4 LTS | Windows, macOS 15+, Linux x64 |
 | MariaDB | Database | 12.3 LTS, 11.8 LTS | Windows, Linux x64 |
 | PostgreSQL | Database | 18, 17 | Windows, macOS, Linux |
@@ -99,9 +103,9 @@ Every folder in `~/CheesEnv/www` is a project that opens at `<folder>.test`. Cre
 
 **Terminal** opens tabs with your usual shell, in your projects folder or straight in one project (**Terminal** on a project card). Every installed tool is ready to use without any setup. Default shortcuts: copy <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>, paste <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>, new tab <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd>, close tab <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd>, switch tabs <kbd>Ctrl</kbd>+<kbd>PgUp</kbd>/<kbd>PgDn</kbd>, and clear the screen <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>. Change any of them under **Settings → Terminal shortcuts**.
 
-### Node.js and Python in your own terminal
+### Tools in your own terminal
 
-The first Node.js or Python version you install becomes the **default**; change it with **Make default** in the Module Hub. To use `node`, `npm`, `python`, `pip`, or `composer` from any terminal, add CheesEnv's folder to your `PATH` once. **Settings → Terminal (PATH)** shows a ready-to-copy line, for example:
+After installing a module with commands (Node.js, Python, PHP, Composer, Git, Docker CLI), CheesEnv asks whether to add it to your global `PATH`. Say yes and `node`, `php`, `git`, `docker`, … work in every terminal; you can change this later with **Add to PATH** / **Remove from PATH** in the Module Hub. On Windows the folder goes into your user `PATH` (no admin rights); on macOS and Linux a marked line is added to your shell start-up files. **Settings → Terminal (PATH)** can do the same, or shows a line to add by hand, for example:
 
 ```bash
 export PATH="$HOME/CheesEnv/bin:$PATH"          # bash/zsh: add to ~/.bashrc or ~/.zshrc
@@ -118,6 +122,31 @@ CheesEnv checks for a new version when it starts (you can turn this off in **Set
 ## Your data
 
 Everything CheesEnv installs and stores lives in one folder, `~/CheesEnv/`. Your projects are in `~/CheesEnv/www`.
+
+Changes outside that folder are made only after you confirm them: your user `PATH` (when you add a module's commands to it), the hosts file for `.test` domains, CheesEnv's local certificate authority for HTTPS, and on Windows the Microsoft Visual C++ Redistributable. Remove the `PATH` entry with **Settings → Terminal (PATH) → Remove from PATH** before uninstalling.
+
+## Privacy
+
+CheesEnv has no account, no analytics, and sends no information about you or your projects. It connects to the internet only to:
+
+- check for a new version of the app on GitHub when it starts (turn this off in **Settings**);
+- read the signed module list from `kovra-labs.github.io`;
+- download the modules you choose to install from their official sources (for example php.net, nodejs.org, GitHub, download.docker.com), and on Windows the Visual C++ Redistributable from Microsoft when you agree to install it.
+
+These servers receive the usual details of a download (your IP address and the file requested) under their own privacy policies.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+Windows installers are built from this repository by GitHub Actions ([`release.yml`](.github/workflows/release.yml)) and signed only after an approver confirms the release. Only CheesEnv's own programs are signed; the modules it downloads keep their publishers' signatures and are verified against the signed module list.
+
+Team roles:
+
+- Committers and reviewers: [members of Kovra Labs](https://github.com/orgs/Kovra-Labs/people)
+- Approvers: [owners of Kovra Labs](https://github.com/orgs/Kovra-Labs/people?query=role%3Aowner)
+
+Privacy: see [Privacy](#privacy).
 
 ## License
 

@@ -14,22 +14,58 @@
         "linux-x64": {
           "url": "https://dl.static-php.dev/static-php-cli/common/php-8.4.23-fpm-linux-x86_64.tar.gz",
           "sha256": "baa5ddcf2f9aabff78848cb6851bb104a4c0873347b8ee65eb9bcf4760a4d31a",
-          "format": "tar.gz"
+          "format": "tar.gz",
+          "extra": [
+            {
+              "url": "https://dl.static-php.dev/static-php-cli/bulk/php-8.4.23-cli-linux-x86_64.tar.gz",
+              "sha256": "5fa2b5f1cc9d7f79b19718926b4f4f0bb6949db52073b2fabf8ae52de3993af5",
+              "format": "tar.gz",
+              "strip": 0,
+              "dest": "cli"
+            }
+          ]
         },
         "linux-arm64": {
           "url": "https://dl.static-php.dev/static-php-cli/common/php-8.4.23-fpm-linux-aarch64.tar.gz",
           "sha256": "dcd8795cf91f8f88e6b383efab8569dffa469891cf2d90225dcca9711f8115c4",
-          "format": "tar.gz"
+          "format": "tar.gz",
+          "extra": [
+            {
+              "url": "https://dl.static-php.dev/static-php-cli/bulk/php-8.4.23-cli-linux-aarch64.tar.gz",
+              "sha256": "1faabbea9c500daab9ba202cb75ea9876191a2a8f902244e9d0464addb9b55b1",
+              "format": "tar.gz",
+              "strip": 0,
+              "dest": "cli"
+            }
+          ]
         },
         "macos-x64": {
           "url": "https://dl.static-php.dev/static-php-cli/common/php-8.4.23-fpm-macos-x86_64.tar.gz",
           "sha256": "6d0a0ffd4dae2672037b599dbca3c2288db3f96efb2f29e0102bbdb1be177c5f",
-          "format": "tar.gz"
+          "format": "tar.gz",
+          "extra": [
+            {
+              "url": "https://dl.static-php.dev/static-php-cli/bulk/php-8.4.23-cli-macos-x86_64.tar.gz",
+              "sha256": "be88a71134d43e8800946f8372da931ee1796c400a1fb4cf2afd718644251ffc",
+              "format": "tar.gz",
+              "strip": 0,
+              "dest": "cli"
+            }
+          ]
         },
         "macos-arm64": {
           "url": "https://dl.static-php.dev/static-php-cli/common/php-8.4.23-fpm-macos-aarch64.tar.gz",
           "sha256": "038ea93f7ec17d125ddb09c68d099e72d68c5ee4c235048fe5fe2f720de6484f",
-          "format": "tar.gz"
+          "format": "tar.gz",
+          "extra": [
+            {
+              "url": "https://dl.static-php.dev/static-php-cli/bulk/php-8.4.23-cli-macos-aarch64.tar.gz",
+              "sha256": "4a5dca6df0211f7fb21425cf1c867968b2dfb7c079f98cf37770c5728e0bf709",
+              "format": "tar.gz",
+              "strip": 0,
+              "dest": "cli"
+            }
+          ]
         },
         "windows-x64": {
           "url": "https://downloads.php.net/~windows/releases/archives/php-8.4.23-nts-Win32-vs17-x64.zip",
@@ -44,22 +80,58 @@
         "linux-x64": {
           "url": "https://dl.static-php.dev/static-php-cli/common/php-8.3.32-fpm-linux-x86_64.tar.gz",
           "sha256": "78d9ac9d52fedacc33d428196d0e5e9ace8ac010091c334daae85a669370f861",
-          "format": "tar.gz"
+          "format": "tar.gz",
+          "extra": [
+            {
+              "url": "https://dl.static-php.dev/static-php-cli/bulk/php-8.3.32-cli-linux-x86_64.tar.gz",
+              "sha256": "7928396c17aabcd5bb074fe82e07b4cb693c6d04360a4415799a143a9f9686c6",
+              "format": "tar.gz",
+              "strip": 0,
+              "dest": "cli"
+            }
+          ]
         },
         "linux-arm64": {
           "url": "https://dl.static-php.dev/static-php-cli/common/php-8.3.32-fpm-linux-aarch64.tar.gz",
           "sha256": "64685282cd98d89703fce3f25fe265ba72a3cf5c71ba828e516b1c89e073134f",
-          "format": "tar.gz"
+          "format": "tar.gz",
+          "extra": [
+            {
+              "url": "https://dl.static-php.dev/static-php-cli/bulk/php-8.3.32-cli-linux-aarch64.tar.gz",
+              "sha256": "4c29858ecfa30d93e854d17494f422b593afa6da8ec80ae979191e69604dc955",
+              "format": "tar.gz",
+              "strip": 0,
+              "dest": "cli"
+            }
+          ]
         },
         "macos-x64": {
           "url": "https://dl.static-php.dev/static-php-cli/common/php-8.3.32-fpm-macos-x86_64.tar.gz",
           "sha256": "b8d2367b7c70a776d27fdc3d9b128c3a193e5cfd583bcdb7f484ebad601777e3",
-          "format": "tar.gz"
+          "format": "tar.gz",
+          "extra": [
+            {
+              "url": "https://dl.static-php.dev/static-php-cli/bulk/php-8.3.32-cli-macos-x86_64.tar.gz",
+              "sha256": "6e059d66d149f2faa1d216e494a660752ef7e5769f2d4fded9a0e089574949a2",
+              "format": "tar.gz",
+              "strip": 0,
+              "dest": "cli"
+            }
+          ]
         },
         "macos-arm64": {
           "url": "https://dl.static-php.dev/static-php-cli/common/php-8.3.32-fpm-macos-aarch64.tar.gz",
           "sha256": "3164721ae2dd6615048180c44f63bede09ba42060c73d2027af8150d2ebbd0f6",
-          "format": "tar.gz"
+          "format": "tar.gz",
+          "extra": [
+            {
+              "url": "https://dl.static-php.dev/static-php-cli/bulk/php-8.3.32-cli-macos-aarch64.tar.gz",
+              "sha256": "ac297da5c45c525c660b8d0c73f5aa478ad9005d7c85096dc841220aa9c192e4",
+              "format": "tar.gz",
+              "strip": 0,
+              "dest": "cli"
+            }
+          ]
         },
         "windows-x64": {
           "url": "https://downloads.php.net/~windows/releases/archives/php-8.3.32-nts-Win32-vs16-x64.zip",
@@ -96,5 +168,15 @@
   },
   "config_templates_windows": {
     "php.ini": "memory_limit = 256M\nupload_max_filesize = 64M\npost_max_size = 64M\nmax_execution_time = 120\ndisplay_errors = On\nerror_reporting = E_ALL\nlog_errors = On\nerror_log = {{logs}}/php-{{version}}-error.log\ndate.timezone = UTC\n\n; Windows builds load extensions from DLLs next to php-cgi.exe.\nextension_dir = \"{{prefix}}/ext\"\nextension=bz2\nextension=curl\nextension=exif\nextension=fileinfo\nextension=gd\nextension=intl\nextension=mbstring\nextension=mysqli\nextension=openssl\nextension=pdo_mysql\nextension=pdo_pgsql\nextension=pdo_sqlite\nextension=pgsql\nextension=sockets\nextension=sodium\nextension=sqlite3\nextension=zip\nzend_extension=opcache\n"
-  }
+  },
+  "module_files": {
+    "php.ini": "; Settings of the php command on PATH (Windows looks for php.ini next to php.exe).\n; The web service uses its own php.ini from CheesEnv's etc folder.\nmemory_limit = -1\ndisplay_errors = On\nerror_reporting = E_ALL\ndate.timezone = UTC\n\n; Windows builds load extensions from DLLs next to php-cgi.exe.\nextension_dir = \"{{prefix}}/ext\"\nextension=bz2\nextension=curl\nextension=exif\nextension=fileinfo\nextension=gd\nextension=intl\nextension=mbstring\nextension=mysqli\nextension=openssl\nextension=pdo_mysql\nextension=pdo_pgsql\nextension=pdo_sqlite\nextension=pgsql\nextension=sockets\nextension=sodium\nextension=sqlite3\nextension=zip\nzend_extension=opcache\n"
+  },
+  "shims": {
+    "php": "cli/php"
+  },
+  "shims_windows": {
+    "php": "php.exe"
+  },
+  "vc_redist": true
 }

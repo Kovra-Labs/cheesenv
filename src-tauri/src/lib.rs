@@ -5,6 +5,7 @@ mod editors;
 mod error;
 mod extract;
 mod admin;
+mod global_path;
 mod hosts;
 mod logs;
 mod modules;
@@ -22,6 +23,7 @@ mod terminal;
 mod tls;
 mod tray;
 mod updater;
+mod vcredist;
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -165,6 +167,10 @@ pub fn run() {
             commands::terminal_write,
             commands::terminal_resize,
             commands::terminal_close,
+            commands::global_path_status,
+            commands::add_to_path,
+            commands::remove_from_path,
+            commands::install_vc_redist,
             updater::check_update,
             updater::install_update,
         ])

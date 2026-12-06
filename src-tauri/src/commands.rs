@@ -141,6 +141,10 @@ pub struct ManifestView {
     runtime: bool,
     /// Modules installed along with it (e.g. `phpmyadmin` for MySQL).
     companions: Vec<String>,
+    /// Commands a version puts on PATH (e.g. `php`, `git`).
+    commands: Vec<String>,
+    /// Windows: the module needs the Visual C++ Redistributable, which is missing.
+    vc_redist_missing: bool,
     versions: Vec<VersionView>,
 }
 
@@ -160,6 +164,12 @@ pub async fn registry_module(state: State<'_, AppState>, name: String) -> Cmd<Ma
     let entry = find_entry(&state, &name).await?;
     let layout = state.layout();
     let manifest = state.registry(&layout).manifest(&entry).await?;
+    {
+        let (layout, manifest) = (layout.clone(), manifest.clone());
+        tokio::task::spawn_blocking(move || modules::backfill(&layout, &manifest))
+            .await
+            .map_err(|e| AppError::Internal(e.to_string()))?;
+    }
     let platform = platform_key();
     let installed = modules::list_installed(&layout);
     let default = state.settings().runtimes.get(&name).cloned();
@@ -175,8 +185,13 @@ pub async fn registry_module(state: State<'_, AppState>, name: String) -> Cmd<Ma
         .collect();
     versions.sort_by(|a, b| compare_versions(&b.version, &a.version));
     let runtime = !manifest.platform_shims().is_empty();
+    let vc_redist_missing = cfg!(windows)
+        && manifest.vc_redist
+        && !tokio::task::spawn_blocking(crate::vcredist::installed).await.unwrap_or(true);
     Ok(ManifestView {
         companions: manifest.companions.clone(),
+        commands: manifest.platform_shims().keys().cloned().collect(),
+        vc_redist_missing,
         name: manifest.name,
         category: manifest.category,
         has_service: manifest.service.is_some(),
@@ -399,26 +414,21 @@ async fn install_manifest(state: &AppState, manifest: &ModuleManifest, version: 
     )
     .await;
     progress(name, version, if result.is_ok() { "done" } else { "failed" }, 0, None);
-    let installed = result?;
-    // The first installed version of a runtime becomes the default.
-    if !installed.shims.is_empty() && !state.settings().runtimes.contains_key(name) {
-        match runtimes::activate(&layout, &installed) {
-            Ok(()) => state.update_settings(|s| {
-                s.runtimes.insert(name.to_string(), version.to_string());
-                Ok(())
-            })?,
-            Err(e) => eprintln!("[cheesenv] default {name} {version}: {e}"),
-        }
-    }
-    Ok(())
+    // Command-line tools go on PATH only when the user says so (`add_to_path`);
+    // until then the built-in terminal still finds them (`terminal::path_dirs`).
+    result.map(drop)
 }
 
 /// Makes `version` the runtime's default (its tools on PATH via shims), or
 /// removes the default when `version` is `None`.
 #[tauri::command]
 pub async fn set_runtime(state: State<'_, AppState>, name: String, version: Option<String>) -> Cmd<()> {
+    set_runtime_inner(&state, name, version).await
+}
+
+async fn set_runtime_inner(state: &AppState, name: String, version: Option<String>) -> AppResult<()> {
     validate_name(&name)?;
-    let _guard = BusyGuard::acquire(&state, &name)?;
+    let _guard = BusyGuard::acquire(state, &name)?;
     let layout = state.layout();
     if let Some(v) = &version {
         runtimes::activate(&layout, &modules::load_installed(&layout, &name, v)?)?;
@@ -436,6 +446,64 @@ pub async fn set_runtime(state: State<'_, AppState>, name: String, version: Opti
         };
         Ok(())
     })?;
+    Ok(())
+}
+
+/// Whether CheesEnv's command folder is on the user's own PATH.
+#[derive(Serialize)]
+pub struct GlobalPath {
+    dir: String,
+    on_path: bool,
+}
+
+async fn global_path_of(state: &AppState) -> AppResult<GlobalPath> {
+    let dir = state.layout().shim_dir();
+    let check = dir.clone();
+    let on_path = tokio::task::spawn_blocking(move || crate::global_path::contains(&check))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(GlobalPath { dir: dir.display().to_string(), on_path })
+}
+
+#[tauri::command]
+pub async fn global_path_status(state: State<'_, AppState>) -> Cmd<GlobalPath> {
+    global_path_of(&state).await
+}
+
+/// Puts the command folder on the user's PATH (for every terminal) and, when
+/// a module version is given, makes its commands the ones found there.
+#[tauri::command]
+pub async fn add_to_path(state: State<'_, AppState>, name: Option<String>, version: Option<String>) -> Cmd<GlobalPath> {
+    if let (Some(name), Some(version)) = (name, version) {
+        validate_version(&version)?;
+        set_runtime_inner(&state, name, Some(version)).await?;
+    }
+    let dir = state.layout().shim_dir();
+    std::fs::create_dir_all(&dir)?;
+    tokio::task::spawn_blocking(move || crate::global_path::add(&dir))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
+    global_path_of(&state).await
+}
+
+/// Takes the command folder off the user's PATH (the shims stay).
+#[tauri::command]
+pub async fn remove_from_path(state: State<'_, AppState>) -> Cmd<GlobalPath> {
+    let dir = state.layout().shim_dir();
+    tokio::task::spawn_blocking(move || crate::global_path::remove(&dir))
+        .await
+        .map_err(|e| AppError::Internal(e.to_string()))??;
+    global_path_of(&state).await
+}
+
+/// Windows: downloads and runs Microsoft's Visual C++ Redistributable
+/// installer (one UAC prompt). Elsewhere there is nothing to install.
+#[tauri::command]
+pub async fn install_vc_redist(state: State<'_, AppState>) -> Cmd<()> {
+    #[cfg(windows)]
+    crate::vcredist::install(&state.client, &state.layout()).await?;
+    #[cfg(not(windows))]
+    let _ = state;
     Ok(())
 }
 
@@ -1230,7 +1298,7 @@ pub fn terminal_open(
         Some(name) => std::path::PathBuf::from(find_project(&layout, &name)?.path),
         None => layout.www(),
     };
-    let dirs = terminal::path_dirs(&layout, &modules::list_installed(&layout));
+    let dirs = terminal::path_dirs(&layout, &modules::list_installed(&layout), &state.settings().runtimes);
     terms.open(
         &cwd,
         &dirs,

@@ -37,6 +37,10 @@ const COMMANDS: &[&str] = &[
     "terminal_write",
     "terminal_resize",
     "terminal_close",
+    "global_path_status",
+    "add_to_path",
+    "remove_from_path",
+    "install_vc_redist",
     "check_update",
     "install_update",
 ];

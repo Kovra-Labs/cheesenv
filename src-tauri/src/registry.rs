@@ -11,7 +11,10 @@ use crate::paths::{validate_name, validate_version, write_atomic, Layout};
 use crate::settings::validate_remote_url;
 
 /// Registry signing key, embedded at build time (PRD §8).
-const PUBLIC_KEY: &str = include_str!("../registry.pub");
+/// `registry.pub` signs the registry; `registry.previous.pub` is the retired
+/// key, still accepted so the registry signed with it keeps working until the
+/// one signed with the new key is published. Drop it once that has happened.
+const PUBLIC_KEYS: [&str; 2] = [include_str!("../registry.pub"), include_str!("../registry.previous.pub")];
 const INDEX_TTL: Duration = Duration::from_secs(24 * 60 * 60);
 const MAX_INDEX_BYTES: usize = 4 * 1024 * 1024;
 
@@ -72,6 +75,9 @@ pub struct ModuleManifest {
     /// for MySQL). They stay separate modules with their own versions.
     #[serde(default)]
     pub companions: Vec<String>,
+    /// Windows builds need the Microsoft Visual C++ Redistributable (see `vcredist`).
+    #[serde(default)]
+    pub vc_redist: bool,
 }
 
 impl ModuleManifest {
@@ -229,11 +235,16 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 }
 
 pub fn verify_signature(data: &[u8], sig_text: &str) -> AppResult<()> {
-    let pk = PublicKey::decode(PUBLIC_KEY.trim())
-        .map_err(|e| AppError::Signature(format!("bad embedded key: {e}")))?;
     let sig = Signature::decode(sig_text).map_err(|e| AppError::Signature(e.to_string()))?;
-    pk.verify(data, &sig, false)
-        .map_err(|e| AppError::Signature(e.to_string()))
+    let mut last = String::new();
+    for key in PUBLIC_KEYS {
+        let pk = PublicKey::decode(key.trim()).map_err(|e| AppError::Signature(format!("bad embedded key: {e}")))?;
+        match pk.verify(data, &sig, false) {
+            Ok(()) => return Ok(()),
+            Err(e) => last = e.to_string(),
+        }
+    }
+    Err(AppError::Signature(last))
 }
 
 fn validate_index(index: &RegistryIndex) -> AppResult<()> {

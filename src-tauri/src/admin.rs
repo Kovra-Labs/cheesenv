@@ -85,6 +85,22 @@ fn elevated_command(exe: &Path, args: &[String], _prompt: &str) -> tokio::proces
     cmd
 }
 
+/// Windows: runs a (signature-checked) installer with administrator rights;
+/// exit codes in `ok` count as success.
+#[cfg(windows)]
+pub async fn run_installer_elevated(program: &Path, args: &[String], ok: &[i32]) -> AppResult<()> {
+    let out = elevated_command(program, args, "")
+        .stdin(std::process::Stdio::null())
+        .output()
+        .await
+        .map_err(|e| AppError::Spawn(format!("admin prompt: {e}")))?;
+    match out.status.code() {
+        Some(c) if c == 0 || ok.contains(&c) => Ok(()),
+        Some(1223) => Err(AppError::AuthCancelled),
+        code => Err(AppError::Spawn(format!("{} exited with {code:?}", program.display()))),
+    }
+}
+
 /// Runs `cheesenv <args…>` with administrator rights (one prompt; `prompt`
 /// is shown where the OS allows a custom message).
 pub async fn run_elevated(args: &[String], prompt: &str) -> AppResult<()> {
