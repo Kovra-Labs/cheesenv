@@ -14,6 +14,10 @@ Keep both files in step: same versions, same entries.
 - On Windows, modules that need the Microsoft Visual C++ Redistributable
   (PHP, Apache, MySQL) offer to install it when it is missing.
 
+### Changed
+
+- The installer and the app now name Kovra Labs as the publisher.
+
 ### Fixed
 
 - The `php` command is now available outside the built-in terminal, with

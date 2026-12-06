@@ -30,6 +30,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "Kovra Labs",
+    "copyright": "Copyright (c) 2026 CheesEnv contributors",
+    "homepage": "https://github.com/Kovra-Labs/cheesenv",
     "category": "DeveloperTool",
     "shortDescription": "Local development environment manager",
     "license": "MIT",

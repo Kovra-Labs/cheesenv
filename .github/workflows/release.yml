@@ -77,9 +77,71 @@ jobs:
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 
-  # After every platform uploaded its part of latest.json.
-  updater-notes:
+  # Windows code signing through SignPath Foundation (docs/code-signing.md).
+  # Skipped until the repository variable SIGNPATH_ORGANIZATION_ID is set.
+  # The draft's installers are signed (an approver confirms each request in
+  # SignPath), then their updater signatures are made again, since the files
+  # changed, and the release files and latest.json are replaced.
+  sign-windows:
     needs: build
+    if: vars.SIGNPATH_ORGANIZATION_ID != ''
+    runs-on: windows-2022
+    timeout-minutes: 360
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Download the unsigned installers
+        shell: bash
+        run: gh release download "$GITHUB_REF_NAME" --pattern '*-setup.exe' --pattern '*.msi' --dir unsigned
+      - name: Upload them for SignPath
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-unsigned
+          path: unsigned/
+          if-no-files-found: error
+      - name: Sign with SignPath
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # Leaves time for the manual approval SignPath Foundation requires.
+          wait-for-completion-timeout-in-seconds: 18000
+          output-artifact-directory: signed
+      - name: Updater signatures for the signed installers
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for f in signed/*-setup.exe signed/*.msi; do
+            npx tauri signer sign --app-version "${GITHUB_REF_NAME#v}" "$f"
+          done
+      - name: Replace the release files and latest.json
+        shell: bash
+        run: |
+          gh release upload "$GITHUB_REF_NAME" signed/* --clobber
+          gh release download "$GITHUB_REF_NAME" --pattern latest.json --dir "$RUNNER_TEMP"
+          node scripts/updater-signatures.mjs "$RUNNER_TEMP/latest.json" signed
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP/latest.json" --clobber
+
+  # After every platform uploaded its part of latest.json (and Windows was signed, when set up).
+  updater-notes:
+    needs: [build, sign-windows]
+    if: always() && needs.build.result == 'success' && needs.sign-windows.result != 'failure' && needs.sign-windows.result != 'cancelled'
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4

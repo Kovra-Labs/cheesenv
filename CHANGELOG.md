@@ -35,6 +35,10 @@ Cara menulis:
 - Di Windows, module yang membutuhkan Microsoft Visual C++ Redistributable
   (PHP, Apache, MySQL) menawarkan untuk memasangnya bila belum ada.
 
+### Diubah
+
+- Installer dan aplikasi kini mencantumkan Kovra Labs sebagai penerbit.
+
 ### Diperbaiki
 
 - Perintah `php` kini tersedia di luar terminal bawaan, dengan ekstensi umum
