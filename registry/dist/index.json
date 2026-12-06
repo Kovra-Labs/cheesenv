@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-06T07:17:51.942Z",
+  "updated": "2026-12-06T08:01:10.525Z",
   "modules": [
     {
       "name": "apache",
@@ -27,14 +27,26 @@
       "homepage": "https://getcomposer.org"
     },
     {
+      "name": "docker-compose",
+      "category": "tools",
+      "description": {
+        "en": "Docker Compose: runs multi-container apps from a compose.yaml (docker compose / docker-compose)",
+        "id": "Docker Compose: menjalankan aplikasi multi-container dari compose.yaml (docker compose / docker-compose)"
+      },
+      "latest": "5.8.1",
+      "manifest_sha256": "f17a6233b9607af0d00c521342225cbbc66e4942d940c5f7b194ffe30a4ef92f",
+      "license": "Apache-2.0",
+      "homepage": "https://docs.docker.com/compose/"
+    },
+    {
       "name": "docker",
       "category": "tools",
       "description": {
-        "en": "Docker CLI (client only): talks to Docker Desktop, a remote engine or a DOCKER_HOST",
-        "id": "Docker CLI (klien saja): terhubung ke Docker Desktop, engine remote atau DOCKER_HOST"
+        "en": "Docker CLI (client only, no engine): needs a running Docker Engine such as Docker Desktop, one in WSL2 or a remote one (docker context)",
+        "id": "Docker CLI (klien saja, tanpa engine): butuh Docker Engine yang berjalan, misalnya Docker Desktop, engine di WSL2 atau engine remote (docker context)"
       },
       "latest": "29.10.1",
-      "manifest_sha256": "e2e96beb8f474b88595f7de5aaf38e9a8a59449d9e0ef146300557f372db589f",
+      "manifest_sha256": "f1eb686380b58a5c26b511c413f8ba88e01f6921ed5709cce51874fb9d403e14",
       "license": "Apache-2.0",
       "homepage": "https://docs.docker.com/engine/reference/commandline/cli/"
     },
