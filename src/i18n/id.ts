@@ -1,6 +1,9 @@
 export default {
   app: {
-    panelSetup: 'Menyiapkan {name}…',
+    downloads: 'Tidak ada unduhan aktif | 1 unduhan | {n} unduhan',
+    downloadsTitle: 'Unduhan',
+    dlDone: 'Selesai',
+    dlFailed: 'Gagal — lihat pesan error',
     tagline: 'Dev stack lokal',
     menu: 'Menu utama',
     running: '{n} service berjalan',

@@ -34,6 +34,8 @@ Cara menulis:
   terminal mana pun; bisa juga dari Pengaturan → Terminal (PATH).
 - Di Windows, module yang membutuhkan Microsoft Visual C++ Redistributable
   (PHP, Apache, MySQL) menawarkan untuk memasangnya bila belum ada.
+- Daftar Unduhan di sidebar menampilkan semua yang sedang diunduh dan
+  dipasang beserta progresnya, dari halaman mana pun.
 
 ### Diubah
 

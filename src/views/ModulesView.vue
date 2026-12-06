@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { api, events, type IndexView, type InstallProgress, type ManifestView, type ModuleView } from '../api';
-import { attempt, errorText, store, toast } from '../store';
+import { attempt, errorText, store, toast, trackDownload } from '../store';
 import { categoryLabel, fmtBytes } from '../ui';
 import AppIcon from '../components/AppIcon.vue';
 import CollapseTransition from '../components/CollapseTransition.vue';
@@ -128,7 +128,10 @@ async function vcChoice(installRedist: boolean) {
   if (!target) return;
   if (installRedist) {
     vcBusy.value = true;
+    const vc = { name: 'vc_redist', version: 'x64', downloaded: 0, total: null };
+    trackDownload('vcredist', { ...vc, stage: 'download' });
     const ok = await attempt(() => api.installVcRedist());
+    trackDownload('vcredist', { ...vc, stage: ok ? 'done' : 'failed' });
     vcBusy.value = false;
     if (ok) toast(t('modules.vcInstalled'));
   }
