@@ -5,6 +5,8 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
 ### Added
 
 - Git (portable) and Docker CLI modules in the Module Hub.

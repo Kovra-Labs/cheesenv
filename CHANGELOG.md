@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.4.0] - 2026-12-06
+
 ### Ditambahkan
 
 - Module Git (portabel) dan Docker CLI di Module Hub.
