@@ -5,6 +5,8 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-06
+
 ### Added
 
 - Docker Compose module: `docker compose` and `docker-compose` work from any

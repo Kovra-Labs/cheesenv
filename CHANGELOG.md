@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.4.2] - 2026-12-06
+
 ### Ditambahkan
 
 - Modul Docker Compose: `docker compose` dan `docker-compose` bisa dipakai
