@@ -15,9 +15,36 @@ export const store = reactive({
   services: [] as ServiceInfo[],
   toasts: [] as Toast[],
   update: null as UpdateInfo | null,
-  /** A built-in panel being downloaded/updated in the background, if any. */
-  panelSetup: null as InstallProgress | null,
+  /** Downloads and installs in progress (finished ones stay a few seconds). */
+  downloads: [] as Download[],
 });
+
+export interface Download extends InstallProgress {
+  key: string;
+  /** `module`: from the Module Hub; `panel`: a built-in panel in the background; `vcredist`: Microsoft's runtime. */
+  kind: 'module' | 'panel' | 'vcredist';
+}
+
+const FINISHED_VISIBLE_MS = 4000;
+
+/** Adds or updates a download from a progress event; finished ones leave after a moment. */
+export function trackDownload(kind: Download['kind'], p: InstallProgress) {
+  const key = `${p.name}@${p.version}`;
+  const finished = p.stage === 'done' || p.stage === 'failed';
+  let item = store.downloads.find((d) => d.key === key);
+  if (!item) {
+    if (finished) return;
+    store.downloads.push({ ...p, key, kind });
+    return;
+  }
+  Object.assign(item, p);
+  if (finished) {
+    window.setTimeout(() => {
+      const i = store.downloads.findIndex((d) => d.key === key && (d.stage === 'done' || d.stage === 'failed'));
+      if (i >= 0) store.downloads.splice(i, 1);
+    }, FINISHED_VISIBLE_MS);
+  }
+}
 
 let toastSeq = 0;
 
@@ -92,9 +119,8 @@ export async function initStore() {
     const svc = store.services.find((s) => s.id === snap.id);
     if (svc) Object.assign(svc, snap);
   });
-  await events.panelsSetup((p) => {
-    store.panelSetup = p.stage === 'done' || p.stage === 'failed' ? null : p;
-  });
+  await events.panelsSetup((p) => trackDownload('panel', p));
+  await events.installProgress((p) => trackDownload('module', p));
   await events.servicesChanged(async () => {
     store.info = await api.appInfo();
     await reloadServices();

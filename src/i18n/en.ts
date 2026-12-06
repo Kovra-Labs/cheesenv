@@ -2,7 +2,10 @@ import type id from './id';
 
 const en: typeof id = {
   app: {
-    panelSetup: 'Setting up {name}…',
+    downloads: 'No active downloads | 1 download | {n} downloads',
+    downloadsTitle: 'Downloads',
+    dlDone: 'Done',
+    dlFailed: 'Failed — see the error message',
     tagline: 'Local dev stack',
     menu: 'Main menu',
     running: '{n} services running',

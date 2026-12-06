@@ -13,6 +13,8 @@ Keep both files in step: same versions, same entries.
   also available in Settings → Terminal (PATH).
 - On Windows, modules that need the Microsoft Visual C++ Redistributable
   (PHP, Apache, MySQL) offer to install it when it is missing.
+- A Downloads list in the sidebar shows everything being downloaded and
+  installed, with its progress, from any page.
 
 ### Changed
 

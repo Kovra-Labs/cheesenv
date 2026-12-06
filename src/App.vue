@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import logoUrl from './assets/logo.webp';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { store, runningCount, dismissToast } from './store';
+import { store, runningCount, dismissToast, type Download } from './store';
 import { fmtBytes } from './ui';
 import { history, takeUnseen } from './changelog';
 import AppIcon, { type IconName } from './components/AppIcon.vue';
@@ -19,6 +19,34 @@ const nav: { to: string; key: string; icon: IconName }[] = [
   { to: '/logs', key: 'logs', icon: 'logs' },
   { to: '/settings', key: 'settings', icon: 'settings' },
 ];
+
+// Downloads list: every module, built-in panel or runtime being downloaded.
+const dlOpen = ref(false);
+const dlBox = ref<HTMLElement | null>(null);
+const isActive = (d: Download) => d.stage === 'download' || d.stage === 'setup';
+const activeDownloads = computed(() => store.downloads.filter(isActive).length);
+const downloadPct = (d: Download) => (d.stage === 'download' && d.total ? Math.min(100, (d.downloaded / d.total) * 100) : null);
+const downloadName = (d: Download) => (d.kind === 'vcredist' ? 'Visual C++ Redistributable' : d.name);
+function downloadStatus(d: Download) {
+  if (d.stage === 'done') return t('app.dlDone');
+  if (d.stage === 'failed') return t('app.dlFailed');
+  if (d.stage === 'setup') return t('modules.settingUp');
+  if (d.kind === 'vcredist') return t('modules.vcInstalling');
+  const pct = downloadPct(d);
+  return t('modules.downloading', { p: `${fmtBytes(d.downloaded)}${d.total ? ` / ${fmtBytes(d.total)}` : ''}${pct === null ? '' : ` · ${Math.floor(pct)}%`}` });
+}
+// Closes on a click outside; the list itself closes once nothing is left.
+function onDocClick(e: MouseEvent) {
+  if (dlOpen.value && dlBox.value && !dlBox.value.contains(e.target as Node)) dlOpen.value = false;
+}
+onMounted(() => document.addEventListener('click', onDocClick));
+onUnmounted(() => document.removeEventListener('click', onDocClick));
+watch(
+  () => store.downloads.length,
+  (n) => {
+    if (!n) dlOpen.value = false;
+  },
+);
 
 /** Each page starts at the top once the previous one has faded out. */
 const resetScroll = () => main.value?.scrollTo({ top: 0 });
@@ -63,13 +91,40 @@ watch(
 
       <div class="side-foot">
         <Transition name="fade">
-          <p v-if="store.panelSetup" class="setup hint" role="status">
-            <AppIcon name="download" :size="16" />
-            <span class="collapsible">
-              {{ t('app.panelSetup', { name: store.panelSetup.name }) }}
-              <span v-if="store.panelSetup.stage === 'download'" class="mono">{{ fmtBytes(store.panelSetup.downloaded) }}</span>
-            </span>
-          </p>
+          <div v-if="store.downloads.length" ref="dlBox" class="dl" @keydown.esc="dlOpen = false">
+            <button
+              class="dl-btn"
+              :aria-expanded="dlOpen"
+              :data-tip="t('app.downloads', activeDownloads)"
+              @click="dlOpen = !dlOpen"
+            >
+              <AppIcon :name="activeDownloads ? 'download' : 'check'" :size="18" :class="{ bob: activeDownloads }" />
+              <span class="collapsible">{{ t('app.downloads', activeDownloads) }}</span>
+              <span v-if="activeDownloads" class="count">{{ activeDownloads }}</span>
+            </button>
+            <Transition name="fade">
+              <section v-if="dlOpen" class="dl-pop" role="dialog" :aria-label="t('app.downloadsTitle')">
+                <header class="dl-head">
+                  <strong>{{ t('app.downloadsTitle') }}</strong>
+                  <button class="btn sm ghost icon-only" :aria-label="t('common.close')" @click="dlOpen = false">
+                    <AppIcon name="x" :size="16" />
+                  </button>
+                </header>
+                <ul role="status" aria-live="polite">
+                  <li v-for="d in store.downloads" :key="d.key" :class="d.stage">
+                    <div class="dl-row">
+                      <span class="dl-name">{{ downloadName(d) }}</span>
+                      <span v-if="d.kind !== 'vcredist'" class="mono hint">{{ d.version }}</span>
+                    </div>
+                    <div class="bar" :class="{ indeterminate: isActive(d) && downloadPct(d) === null }">
+                      <span :style="{ width: `${isActive(d) ? (downloadPct(d) ?? 0) : 100}%` }" />
+                    </div>
+                    <span class="hint dl-status">{{ downloadStatus(d) }}</span>
+                  </li>
+                </ul>
+              </section>
+            </Transition>
+          </div>
         </Transition>
         <div class="status" :class="{ on: runningCount }" :data-tip="runningCount ? t('app.running', { n: runningCount }) : t('app.idle')">
           <span class="pulse" aria-hidden="true" />
@@ -286,16 +341,109 @@ watch(
   }
 }
 
-.setup {
-  display: flex;
-  gap: 8px;
-  padding: 0 14px;
-  font-size: 12.5px;
+.dl {
+  position: relative;
 }
 
-.setup .icon {
-  flex: none;
-  margin-top: 2px;
+.dl-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+
+.dl-btn:hover,
+.dl-btn[aria-expanded='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.bob {
+  animation: bob 1.2s var(--ease) infinite;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(2px);
+  }
+}
+
+.dl-pop {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 40;
+  display: grid;
+  gap: 8px;
+  width: 320px;
+  max-height: min(60vh, 420px);
+  padding: 12px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg, var(--shadow-md));
+}
+
+.dl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.dl-pop ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dl-pop li {
+  display: grid;
+  gap: 6px;
+}
+
+.dl-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dl-name {
+  font-weight: 600;
+}
+
+.dl-status {
+  font-size: 12px;
+}
+
+.dl-pop li.done .bar > span {
+  background: var(--success);
+}
+
+.dl-pop li.failed .bar > span {
+  background: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bob {
+    animation: none;
+  }
 }
 
 .ver {
@@ -332,9 +480,14 @@ watch(
 
   .nav-link,
   .status,
-  .setup {
+  .dl-btn {
     justify-content: center;
     padding: 0;
+  }
+
+  .dl-btn {
+    position: relative;
+    height: 40px;
   }
 
   .nav-link::before {
