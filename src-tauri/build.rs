@@ -41,6 +41,8 @@ const COMMANDS: &[&str] = &[
     "add_to_path",
     "remove_from_path",
     "install_vc_redist",
+    "panels_status",
+    "enable_long_paths",
     "check_update",
     "install_update",
 ];

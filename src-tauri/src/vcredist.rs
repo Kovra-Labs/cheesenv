@@ -108,7 +108,7 @@ mod imp {
         }
         let args = ["/install", "/quiet", "/norestart"].map(String::from);
         // 3010: installed, restart pending; 1638: a newer version is already installed.
-        let result = crate::admin::run_installer_elevated(&file, &args, &[3010, 1638]).await;
+        let result = crate::admin::run_program_elevated(&file, &args, &[3010, 1638]).await;
         let _ = std::fs::remove_file(&file);
         result
     }

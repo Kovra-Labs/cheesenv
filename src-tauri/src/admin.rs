@@ -85,10 +85,10 @@ fn elevated_command(exe: &Path, args: &[String], _prompt: &str) -> tokio::proces
     cmd
 }
 
-/// Windows: runs a (signature-checked) installer with administrator rights;
+/// Windows: runs a trusted program (a signature-checked installer, reg.exe) with administrator rights;
 /// exit codes in `ok` count as success.
 #[cfg(windows)]
-pub async fn run_installer_elevated(program: &Path, args: &[String], ok: &[i32]) -> AppResult<()> {
+pub async fn run_program_elevated(program: &Path, args: &[String], ok: &[i32]) -> AppResult<()> {
     let out = elevated_command(program, args, "")
         .stdin(std::process::Stdio::null())
         .output()

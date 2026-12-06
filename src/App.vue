@@ -2,7 +2,9 @@
 import logoUrl from './assets/logo.webp';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { store, runningCount, dismissToast, type Download } from './store';
+import { store, runningCount, dismissToast, attempt, toast, type Download } from './store';
+import { api, events } from './api';
+import type { UnlistenFn } from '@tauri-apps/api/event';
 import { fmtBytes } from './ui';
 import { history, takeUnseen } from './changelog';
 import AppIcon, { type IconName } from './components/AppIcon.vue';
@@ -47,6 +49,38 @@ watch(
     if (!n) dlOpen.value = false;
   },
 );
+
+// Windows: pgAdmin cannot be installed until long path support is on. The
+// background panel setup stops before downloading and this asks once per run.
+const longPathsDialog = ref<HTMLDialogElement | null>(null);
+const longPathsBusy = ref(false);
+let longPathsAsked = false;
+let unlistenPanels: UnlistenFn | null = null;
+async function checkLongPaths() {
+  if (longPathsAsked) return;
+  const status = await api.panelsStatus().catch(() => null);
+  if (!status?.long_paths_needed) return;
+  longPathsAsked = true;
+  longPathsDialog.value?.showModal();
+}
+async function enableLongPaths() {
+  longPathsBusy.value = true;
+  const ok = await attempt(() => api.enableLongPaths());
+  longPathsBusy.value = false;
+  if (!ok) return;
+  longPathsDialog.value?.close();
+  toast(t('modules.longPathsDone'));
+}
+watch(
+  () => store.ready,
+  async (ready) => {
+    if (!ready || unlistenPanels) return;
+    unlistenPanels = await events.servicesChanged(checkLongPaths);
+    await checkLongPaths();
+  },
+  { immediate: true },
+);
+onUnmounted(() => unlistenPanels?.());
 
 /** Each page starts at the top once the previous one has faded out. */
 const resetScroll = () => main.value?.scrollTo({ top: 0 });
@@ -158,6 +192,27 @@ watch(
         </button>
       </div>
     </TransitionGroup>
+
+    <dialog ref="longPathsDialog" class="dialog" @cancel="longPathsBusy && $event.preventDefault()">
+      <form method="dialog" class="dialog-body" @submit.prevent="enableLongPaths">
+        <div class="dialog-head">
+          <span class="tile"><AppIcon name="shield" :size="22" /></span>
+          <div>
+            <h2>{{ t('modules.longPathsTitle') }}</h2>
+            <p>{{ t('modules.longPathsText') }}</p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn" :disabled="longPathsBusy" @click="longPathsDialog?.close()">
+            {{ t('modules.pathLater') }}
+          </button>
+          <button type="submit" class="btn primary" :disabled="longPathsBusy">
+            <AppIcon :name="longPathsBusy ? 'restart' : 'shield'" :class="{ spin: longPathsBusy }" />
+            {{ longPathsBusy ? t('modules.longPathsEnabling') : t('modules.longPathsEnable') }}
+          </button>
+        </div>
+      </form>
+    </dialog>
 
     <ChangelogDialog
       v-if="whatsNew.length"

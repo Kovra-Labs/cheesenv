@@ -5,6 +5,18 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Changed
+
+- Git and Docker now show their official logos in the Module Hub.
+
+### Fixed
+
+- pgAdmin no longer downloads again every time the app opens; the missing
+  Windows-only dependencies are now included.
+- On Windows with long path support turned off, CheesEnv now offers to turn
+  it on (administrator permission needed) and then installs pgAdmin, instead
+  of failing silently.
+
 ## [0.4.0] - 2026-12-06
 
 ### Added

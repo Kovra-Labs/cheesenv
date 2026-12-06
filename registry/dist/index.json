@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-06T06:48:51.617Z",
+  "updated": "2026-12-06T07:17:51.942Z",
   "modules": [
     {
       "name": "apache",
@@ -124,7 +124,7 @@
         "id": "Panel web pgAdmin 4 untuk mengelola PostgreSQL"
       },
       "latest": "9.18",
-      "manifest_sha256": "a56009a3e87b02beaebc0cce9b898159d69ec55f31079912474a65540b8bea53",
+      "manifest_sha256": "3840a62620010c842b54cfda8fdb098b0e657b7846f3ab8dbecea88a34dcf872",
       "license": "PostgreSQL",
       "homepage": "https://www.pgadmin.org"
     },

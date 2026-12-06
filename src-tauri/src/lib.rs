@@ -8,6 +8,7 @@ mod admin;
 mod global_path;
 mod hosts;
 mod logs;
+mod longpaths;
 mod modules;
 mod panel;
 mod paths;
@@ -78,6 +79,7 @@ pub fn run() {
                 supervisor,
                 busy_modules: std::sync::Mutex::new(HashSet::new()),
                 quitting: AtomicBool::new(false),
+                panels_need_long_paths: AtomicBool::new(false),
             };
             state.layout().ensure()?;
             app.manage(state);
@@ -95,18 +97,7 @@ pub fn run() {
             }
 
             // Built-in panels: installed/updated in the background on every start.
-            let panels_handle = handle.clone();
-            tauri::async_runtime::spawn(async move {
-                let state = panels_handle.state::<AppState>();
-                let emit = |name: &str, version: &str, stage: &str, downloaded: u64, total: Option<u64>| {
-                    let p = commands::InstallProgress { name, version, stage, downloaded, total };
-                    let _ = panels_handle.emit(commands::EVENT_PANELS_SETUP, p);
-                };
-                for e in commands::ensure_panels(&state, &emit).await {
-                    eprintln!("[cheesenv] built-in panel {e}");
-                }
-                let _ = panels_handle.emit(commands::EVENT_SERVICES_CHANGED, ());
-            });
+            commands::spawn_panel_setup(handle.clone());
 
             // Auto-start services flagged by the user (PRD §4 service manager).
             tauri::async_runtime::spawn(async move {
@@ -171,6 +162,8 @@ pub fn run() {
             commands::add_to_path,
             commands::remove_from_path,
             commands::install_vc_redist,
+            commands::panels_status,
+            commands::enable_long_paths,
             updater::check_update,
             updater::install_update,
         ])
@@ -211,6 +204,7 @@ mod e2e {
             supervisor: Supervisor::new(Arc::new(|s| eprintln!("status {} {:?}", s.id, s.status))),
             busy_modules: std::sync::Mutex::new(HashSet::new()),
             quitting: AtomicBool::new(false),
+            panels_need_long_paths: AtomicBool::new(false),
         }
     }
 

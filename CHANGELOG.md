@@ -26,6 +26,18 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Diubah
+
+- Logo Git dan Docker di Module Hub kini memakai logo resminya.
+
+### Diperbaiki
+
+- pgAdmin tidak lagi mengunduh ulang setiap kali aplikasi dibuka; dependensi
+  khusus Windows yang kurang sudah dilengkapi.
+- Di Windows dengan dukungan path panjang yang belum aktif, CheesEnv kini
+  menawarkan untuk mengaktifkannya (butuh izin administrator) lalu memasang
+  pgAdmin, alih-alih gagal diam-diam.
+
 ## [0.4.0] - 2026-12-06
 
 ### Ditambahkan
