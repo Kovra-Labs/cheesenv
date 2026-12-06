@@ -48,6 +48,8 @@
     "allow-add-to-path",
     "allow-remove-from-path",
     "allow-install-vc-redist",
+    "allow-panels-status",
+    "allow-enable-long-paths",
     "allow-check-update",
     "allow-install-update"
   ]

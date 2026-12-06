@@ -35,6 +35,10 @@ pub enum AppError {
     UpdateUnavailable(String),
     #[error("administrator permission denied")]
     AuthCancelled,
+    /// Windows: the module has paths longer than 260 characters and long
+    /// path support is off (see `longpaths`).
+    #[error("Windows long path support is off")]
+    LongPathsDisabled,
     #[error("failed to start process: {0}")]
     Spawn(String),
     #[error("io error: {0}")]
@@ -63,6 +67,7 @@ impl AppError {
             Self::Network(_) => "NETWORK",
             Self::UpdateUnavailable(_) => "UPDATE_UNAVAILABLE",
             Self::AuthCancelled => "AUTH_CANCELLED",
+            Self::LongPathsDisabled => "LONG_PATHS",
             Self::Spawn(_) => "SPAWN",
             Self::Io(_) | Self::Internal(_) => "INTERNAL",
         }

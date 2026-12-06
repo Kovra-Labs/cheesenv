@@ -266,6 +266,10 @@ export const api = {
     invoke<GlobalPath>('add_to_path', { name, version }),
   removeFromPath: () => invoke<GlobalPath>('remove_from_path'),
   installVcRedist: () => invoke<void>('install_vc_redist'),
+  /** Windows: whether a built-in panel (pgAdmin) waits for long path support. */
+  panelsStatus: () => invoke<{ long_paths_needed: boolean }>('panels_status'),
+  /** Windows: turns on long path support (UAC prompt), then installs the waiting panels. */
+  enableLongPaths: () => invoke<void>('enable_long_paths'),
 
   listServices: () => invoke<ServiceInfo[]>('list_services'),
   startService: (id: string) => invoke<void>('start_service', { id }),

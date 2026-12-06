@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-panels-status"
+description = "Enables the panels_status command without any pre-configured scope."
+commands.allow = ["panels_status"]
+
+[[permission]]
+identifier = "deny-panels-status"
+description = "Denies the panels_status command without any pre-configured scope."
+commands.deny = ["panels_status"]

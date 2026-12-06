@@ -20,6 +20,8 @@ pub struct AppState {
     /// Module names with an install/uninstall in flight.
     pub busy_modules: std::sync::Mutex<HashSet<String>>,
     pub quitting: AtomicBool,
+    /// A built-in panel was skipped because Windows long path support is off.
+    pub panels_need_long_paths: AtomicBool,
 }
 
 impl AppState {

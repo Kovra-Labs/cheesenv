@@ -313,6 +313,7 @@ async fn latest_for_platform(state: &AppState, name: &str) -> AppResult<Option<(
 /// in the registry is installed, and kept at its newest version, in the
 /// background when the app starts. Returns the failures (`"<name>: <reason>"`).
 pub(crate) async fn ensure_panels(state: &AppState, progress: &Progress<'_>) -> Vec<String> {
+    state.panels_need_long_paths.store(false, std::sync::atomic::Ordering::Relaxed);
     let index = match load_index(state, true).await {
         Ok(loaded) => loaded.index,
         Err(e) => return vec![format!("registry: {e}")],
@@ -326,6 +327,11 @@ pub(crate) async fn ensure_panels(state: &AppState, progress: &Progress<'_>) -> 
             update_panel(state, &name, progress).await.map(drop)
         } else {
             match latest_for_platform(state, &name).await {
+                // Would fail on a too long path after a large download: ask first (`enable_long_paths`).
+                Ok(Some((manifest, _))) if manifest.panel.is_some() && manifest.long_paths && !crate::longpaths::enabled() => {
+                    state.panels_need_long_paths.store(true, std::sync::atomic::Ordering::Relaxed);
+                    Err(AppError::LongPathsDisabled)
+                }
                 Ok(Some((manifest, version))) if manifest.panel.is_some() => {
                     install_manifest(state, &manifest, &version, progress).await
                 }
@@ -494,6 +500,43 @@ pub async fn remove_from_path(state: State<'_, AppState>) -> Cmd<GlobalPath> {
         .await
         .map_err(|e| AppError::Internal(e.to_string()))??;
     global_path_of(&state).await
+}
+
+/// Installs/updates the built-in panels in the background (at start, and again
+/// once long path support was turned on), reporting progress as `panels-setup`.
+pub(crate) fn spawn_panel_setup(app: AppHandle) {
+    use tauri::Manager;
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        let emit = |name: &str, version: &str, stage: &str, downloaded: u64, total: Option<u64>| {
+            let _ = app.emit(EVENT_PANELS_SETUP, InstallProgress { name, version, stage, downloaded, total });
+        };
+        for e in ensure_panels(&state, &emit).await {
+            eprintln!("[cheesenv] built-in panel {e}");
+        }
+        let _ = app.emit(EVENT_SERVICES_CHANGED, ());
+    });
+}
+
+#[derive(Serialize)]
+pub struct PanelsStatus {
+    /// Windows: a built-in panel waits for long path support (`enable_long_paths`).
+    long_paths_needed: bool,
+}
+
+#[tauri::command]
+pub fn panels_status(state: State<'_, AppState>) -> PanelsStatus {
+    PanelsStatus { long_paths_needed: state.panels_need_long_paths.load(std::sync::atomic::Ordering::Relaxed) }
+}
+
+/// Windows: turns on long path support (one UAC prompt), then installs the
+/// panels that were waiting for it.
+#[tauri::command]
+pub async fn enable_long_paths(app: AppHandle) -> Cmd<()> {
+    #[cfg(windows)]
+    crate::longpaths::enable().await?;
+    spawn_panel_setup(app);
+    Ok(())
 }
 
 /// Windows: downloads and runs Microsoft's Visual C++ Redistributable

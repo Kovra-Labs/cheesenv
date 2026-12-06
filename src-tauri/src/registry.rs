@@ -78,6 +78,10 @@ pub struct ModuleManifest {
     /// Windows builds need the Microsoft Visual C++ Redistributable (see `vcredist`).
     #[serde(default)]
     pub vc_redist: bool,
+    /// Windows: installs files whose paths exceed 260 characters, so Windows
+    /// long path support must be on (see `longpaths`).
+    #[serde(default)]
+    pub long_paths: bool,
 }
 
 impl ModuleManifest {

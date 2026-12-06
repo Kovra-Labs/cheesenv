@@ -62,6 +62,42 @@ PLATFORMS = {
     "windows-x64": (["win_amd64"], 'sys_platform == "win32"'),
 }
 
+# Marker environment of each platform. pip's --platform only picks wheel tags:
+# markers such as `sys_platform == "win32"` are still evaluated on the machine
+# running this script, so dependencies of another OS are missed (keyring needs
+# pywin32-ctypes on Windows only). They are found with these and added.
+MARKER_ENV = {
+    "linux-x64": {"sys_platform": "linux", "platform_system": "Linux", "os_name": "posix", "platform_machine": "x86_64"},
+    "linux-arm64": {"sys_platform": "linux", "platform_system": "Linux", "os_name": "posix", "platform_machine": "aarch64"},
+    "macos-x64": {"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix", "platform_machine": "x86_64"},
+    "macos-arm64": {"sys_platform": "darwin", "platform_system": "Darwin", "os_name": "posix", "platform_machine": "arm64"},
+    "windows-x64": {"sys_platform": "win32", "platform_system": "Windows", "os_name": "nt", "platform_machine": "AMD64"},
+}
+
+
+def missing_for(installs, key, python):
+    """Requirements of the resolved packages that apply on `key` but were not resolved."""
+    env = dict(
+        MARKER_ENV[key],
+        python_version=python,
+        python_full_version=f"{python}.0",
+        implementation_name="cpython",
+        platform_python_implementation="CPython",
+    )
+    have = {canonicalize_name(i["metadata"]["name"]) for i in installs}
+    out = []
+    for i in installs:
+        extras = [""] + list(i.get("requested_extras") or [])
+        for spec in i["metadata"].get("requires_dist") or []:
+            req = Requirement(spec)
+            if canonicalize_name(req.name) in have or req.marker is None:
+                continue
+            if any(req.marker.evaluate(dict(env, extra=e)) for e in extras):
+                extra = f"[{','.join(sorted(req.extras))}]" if req.extras else ""
+                out.append(f"{req.name}{extra}{req.specifier}")
+    return sorted(set(out))
+
+
 MISSING = re.compile(r"No matching distribution found for ([^\s]+)")
 DEPENDS = re.compile(r" depends on ([^\s]+)")
 
@@ -142,10 +178,23 @@ def write_stub(stubs, name, version, deps):
             z.writestr(p, c)
 
 
-def resolve(reqs, platform_tags, python, stubs, work):
+# Runs pip with the target platform's marker environment (see MARKER_ENV).
+PIP_AS_TARGET = """
+import json, os, sys
+from pip._vendor.packaging import markers
+_target = json.loads(os.environ["PYLOCK_MARKER_ENV"])
+_default = markers.default_environment
+markers.default_environment = lambda: {**_default(), **_target}
+from pip._internal.cli.main import main
+sys.exit(main())
+"""
+
+
+def resolve(reqs, platform_tags, python, stubs, work, key):
     report = os.path.join(work, "report.json")
+    target_env = dict(MARKER_ENV[key], python_version=python, python_full_version=f"{python}.0")
     cmd = [
-        sys.executable, "-m", "pip", "install", "--dry-run", "--ignore-installed",
+        sys.executable, "-c", PIP_AS_TARGET, "install", "--dry-run", "--ignore-installed",
         "--disable-pip-version-check", "--no-cache-dir", "--report", report,
         "--only-binary", ":all:", "--python-version", python, "--implementation", "cp",
         "--abi", "cp" + python.replace(".", ""), "--target", os.path.join(work, "target"),
@@ -153,7 +202,8 @@ def resolve(reqs, platform_tags, python, stubs, work):
     ]
     for t in platform_tags:
         cmd += ["--platform", t]
-    p = subprocess.run(cmd + reqs, capture_output=True, text=True)
+    env = dict(os.environ, PYLOCK_MARKER_ENV=json.dumps(target_env))
+    p = subprocess.run(cmd + reqs, capture_output=True, text=True, env=env)
     if p.returncode != 0:
         out = p.stdout + p.stderr
         m = MISSING.search(out)
@@ -164,7 +214,7 @@ def resolve(reqs, platform_tags, python, stubs, work):
             if not has_wheel(spec):
                 return None, spec
         raise SystemExit(out[-4000:])
-    with open(report) as f:
+    with open(report, encoding="utf-8") as f:
         return json.load(f)["install"], None
 
 
@@ -173,10 +223,16 @@ def lock_platforms(reqs, python, stubs, work, sdists, platforms):
     out = {}
     for key in platforms:
         tags = PLATFORMS[key][0]
+        added = []
         while True:
-            installs, missing = resolve(reqs, tags, python, stubs, work)
+            installs, missing = resolve(reqs + added, tags, python, stubs, work, key)
             if installs is not None:
-                break
+                more = [r for r in missing_for(installs, key, python) if r not in added]
+                if not more:
+                    break
+                print(f"  {key}: + {', '.join(more)}", file=sys.stderr)
+                added += more
+                continue
             name, version, url, sha = sdist_of(missing)
             if canonicalize_name(name) in sdists:
                 raise SystemExit(f"{key}: {missing} still unresolved")
@@ -233,7 +289,7 @@ def main():
         raise SystemExit(f"run with Python {a.python} (this is {running}), e.g. python{a.python} registry/pylock.py ...")
 
     path = os.path.join(HERE, "modules", f"{a.module}.json")
-    with open(path) as f:
+    with open(path, encoding="utf-8") as f:
         manifest = json.load(f)
     # Lock exactly the platforms the module ships an interpreter for.
     platforms = sorted({k for v in manifest["versions"] for k in v["assets"]})
@@ -256,7 +312,7 @@ def main():
     files = manifest.setdefault("setup", {}).setdefault("files", {})
     files["requirements.txt"] = req_txt
     files["build.txt"] = build_txt
-    with open(path, "w") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     print(f"updated {path}: {req_txt.count(chr(10)) - 2} runtime + {build_txt.count(chr(10)) - 2} build packages")
 

@@ -226,6 +226,8 @@ pub async fn install(
         manifest.module_files.iter().map(|(f, tpl)| (f.clone(), render(tpl, &vars))).collect()
     };
     let (staging2, final2) = (staging.clone(), final_dir.clone());
+    // Deleted only once the install fully succeeded (see below).
+    let downloaded: Vec<PathBuf> = std::iter::once(archive.clone()).chain(extras.iter().map(|(p, _)| p.clone())).collect();
     let result = tokio::task::spawn_blocking(move || -> AppResult<()> {
         if staging2.exists() {
             std::fs::remove_dir_all(&staging2)?;
@@ -250,10 +252,6 @@ pub async fn install(
             write_atomic(&target, content.as_bytes())?;
         }
         std::fs::rename(&staging2, &final2)?;
-        // Downloaded archives are no longer needed once extracted.
-        for path in std::iter::once(&archive).chain(extras.iter().map(|(p, _)| p)) {
-            let _ = std::fs::remove_file(path);
-        }
         Ok(())
     })
     .await
@@ -276,6 +274,11 @@ pub async fn install(
     if let Err(e) = finish.await {
         let _ = std::fs::remove_dir_all(&final_dir);
         return Err(e);
+    }
+    // Kept until here, so a setup that fails or is interrupted (the app was
+    // closed) does not download them again; `fetch_verified` reuses them.
+    for path in &downloaded {
+        let _ = std::fs::remove_file(path);
     }
 
     let port = meta.service.as_ref().and_then(port_for);

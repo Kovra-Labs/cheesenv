@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-enable-long-paths"
+description = "Enables the enable_long_paths command without any pre-configured scope."
+commands.allow = ["enable_long_paths"]
+
+[[permission]]
+identifier = "deny-enable-long-paths"
+description = "Denies the enable_long_paths command without any pre-configured scope."
+commands.deny = ["enable_long_paths"]
