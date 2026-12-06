@@ -77,7 +77,7 @@ jobs:
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 
-  # Windows code signing through SignPath Foundation (docs/code-signing.md).
+  # Windows code signing through SignPath Foundation (.github/CODE_SIGNING.md).
   # Skipped until the repository variable SIGNPATH_ORGANIZATION_ID is set.
   # The draft's installers are signed (an approver confirms each request in
   # SignPath), then their updater signatures are made again, since the files
