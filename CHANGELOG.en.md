@@ -5,6 +5,8 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-06
+
 ### Removed
 
 - The Docker CLI and Docker Compose modules are removed from the Module Hub.

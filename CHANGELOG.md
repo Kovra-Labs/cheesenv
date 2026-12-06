@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.5.0] - 2026-12-06
+
 ### Dihapus
 
 - Modul Docker CLI dan Docker Compose dihapus dari Module Hub. Versi yang
