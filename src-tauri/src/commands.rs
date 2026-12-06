@@ -251,6 +251,7 @@ pub async fn install_module(app: AppHandle, state: State<'_, AppState>, name: St
         let _ = app.emit(EVENT_INSTALL_PROGRESS, InstallProgress { name, version, stage, downloaded, total });
     };
     let result = install_with_companions(&state, &name, &version, &emit).await;
+    sync_docker_plugins(&state);
     let _ = app.emit(EVENT_SERVICES_CHANGED, ());
     Ok(result?)
 }
@@ -452,7 +453,18 @@ async fn set_runtime_inner(state: &AppState, name: String, version: Option<Strin
         };
         Ok(())
     })?;
+    sync_docker_plugins(state);
     Ok(())
+}
+
+/// Points Docker at the installed CLI plugin modules (see `docker_plugins`).
+/// A failure is only logged: the module itself works either way.
+pub(crate) fn sync_docker_plugins(state: &AppState) {
+    let layout = state.layout();
+    let installed = modules::list_installed(&layout);
+    if let Err(e) = crate::docker_plugins::sync(&layout, &installed, &state.settings().runtimes) {
+        eprintln!("[cheesenv] docker cli plugins: {e}");
+    }
 }
 
 /// Whether CheesEnv's command folder is on the user's own PATH.
@@ -577,6 +589,7 @@ pub async fn uninstall_module(
         }
         s.set_service(&id, ServiceSettings::default())
     })?;
+    sync_docker_plugins(&state);
     let _ = app.emit(EVENT_SERVICES_CHANGED, ());
     Ok(())
 }

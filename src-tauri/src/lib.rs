@@ -1,5 +1,6 @@
 mod autostart;
 mod commands;
+mod docker_plugins;
 mod download;
 mod editors;
 mod error;
@@ -98,6 +99,8 @@ pub fn run() {
 
             // Built-in panels: installed/updated in the background on every start.
             commands::spawn_panel_setup(handle.clone());
+            // Docker CLI plugins installed by an older version (`docker compose`).
+            commands::sync_docker_plugins(&handle.state::<AppState>());
 
             // Auto-start services flagged by the user (PRD §4 service manager).
             tauri::async_runtime::spawn(async move {

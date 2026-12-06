@@ -26,6 +26,17 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Ditambahkan
+
+- Modul Docker Compose: `docker compose` dan `docker-compose` bisa dipakai
+  dari terminal mana pun. CheesEnv mendaftarkannya ke konfigurasi Docker
+  (`~/.docker/config.json`) dan menghapusnya lagi saat modul di-uninstall.
+
+### Diubah
+
+- Deskripsi modul Docker kini menjelaskan bahwa modul itu hanya CLI dan butuh
+  Docker Engine (Docker Desktop, WSL2 atau engine remote).
+
 ## [0.4.1] - 2026-12-06
 
 ### Diubah

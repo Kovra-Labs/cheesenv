@@ -5,6 +5,18 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Added
+
+- Docker Compose module: `docker compose` and `docker-compose` work from any
+  terminal. CheesEnv registers it in Docker's configuration
+  (`~/.docker/config.json`) and removes it again when the module is
+  uninstalled.
+
+### Changed
+
+- The Docker module's description now says it is only the CLI and needs a
+  Docker Engine (Docker Desktop, WSL2 or a remote engine).
+
 ## [0.4.1] - 2026-12-06
 
 ### Changed
