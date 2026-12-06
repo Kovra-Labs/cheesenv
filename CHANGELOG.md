@@ -26,6 +26,14 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Diperbaiki
+
+- Windows: perintah yang ditambahkan ke PATH (git, node, php, python,
+  docker, …) kini bisa dijalankan oleh semua program, bukan hanya terminal.
+  Sebelumnya npm (`npm version`), sebagian ekstensi VS Code dan tool lain
+  gagal dengan `spawn EINVAL`. Perintah lama diperbarui otomatis saat
+  aplikasi dibuka.
+
 ## [0.4.2] - 2026-12-06
 
 ### Ditambahkan

@@ -61,9 +61,33 @@ fn main() {
             "CHEESENV_REGISTRY_URL must be an https:// URL (http only for localhost), got {url:?}"
         );
     }
+    build_windows_shim();
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
     )
     .expect("failed to run tauri-build");
+}
+
+/// Windows: compiles the command launcher (`shim/main.rs`, standard library
+/// only) that `runtimes` copies into `<data>/bin`. Plain `rustc` for the
+/// same target, with a static CRT so it runs without the VC++ runtime.
+fn build_windows_shim() {
+    println!("cargo:rerun-if-changed=shim/main.rs");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return;
+    }
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("shim.exe");
+    let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+    let status = std::process::Command::new(rustc)
+        .args(["--edition", "2021", "--crate-type", "bin", "--crate-name", "cheesenv_shim"])
+        .args(["--target", &std::env::var("TARGET").unwrap()])
+        .args(["-C", "opt-level=s", "-C", "panic=abort", "-C", "strip=symbols", "-C", "codegen-units=1"])
+        .args(["-C", "target-feature=+crt-static"])
+        .arg("-o")
+        .arg(&out)
+        .arg("shim/main.rs")
+        .status()
+        .expect("run rustc for shim/main.rs");
+    assert!(status.success(), "building the Windows command launcher failed");
 }
