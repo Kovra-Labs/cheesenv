@@ -71,6 +71,32 @@ pub fn save_installed(layout: &Layout, m: &InstalledModule) -> AppResult<()> {
     write_atomic(&path, &serde_json::to_vec_pretty(m)?)
 }
 
+/// Brings installs made before a manifest gained command-line tools up to
+/// date: adds the shims (when every tool is present) and any module file
+/// missing from the folder. Returns the versions that changed.
+pub fn backfill(layout: &Layout, manifest: &ModuleManifest) -> Vec<String> {
+    let shims = manifest.platform_shims();
+    let mut changed = Vec::new();
+    for mut m in list_installed(layout).into_iter().filter(|m| m.name == manifest.name) {
+        let dir = layout.module_dir(&m.name, &m.version);
+        let vars = template_vars(layout, &m, None);
+        for (file, tpl) in &manifest.module_files {
+            let target = dir.join(file);
+            let safe = !Path::new(file).components().any(|c| !matches!(c, std::path::Component::Normal(_)));
+            if safe && !target.exists() && target.parent().is_some_and(Path::is_dir) {
+                let _ = write_atomic(&target, render(tpl, &vars).as_bytes());
+            }
+        }
+        if m.shims.is_empty() && !shims.is_empty() && shims.values().all(|rel| dir.join(rel).is_file()) {
+            m.shims = shims.clone();
+            if save_installed(layout, &m).is_ok() {
+                changed.push(m.version.clone());
+            }
+        }
+    }
+    changed
+}
+
 /// Default port; on macOS/Linux privileged ports fall back to +8000
 /// (80 → 8080, 443 → 8443) unless the program may bind them (PRD §7).
 pub fn default_port(spec: &ServiceSpec, low_ports_granted: impl FnOnce() -> bool) -> Option<u16> {

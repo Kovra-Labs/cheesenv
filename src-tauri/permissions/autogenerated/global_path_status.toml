@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-global-path-status"
+description = "Enables the global_path_status command without any pre-configured scope."
+commands.allow = ["global_path_status"]
+
+[[permission]]
+identifier = "deny-global-path-status"
+description = "Denies the global_path_status command without any pre-configured scope."
+commands.deny = ["global_path_status"]

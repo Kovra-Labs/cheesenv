@@ -3,7 +3,7 @@ import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { UnlistenFn } from '@tauri-apps/api/event';
 import { api, events, type IndexView, type InstallProgress, type ManifestView, type ModuleView } from '../api';
-import { attempt, errorText, toast } from '../store';
+import { attempt, errorText, store, toast } from '../store';
 import { categoryLabel, fmtBytes } from '../ui';
 import AppIcon from '../components/AppIcon.vue';
 import CollapseTransition from '../components/CollapseTransition.vue';
@@ -25,6 +25,14 @@ const pending = reactive(new Set<string>());
 const uninstallDialog = ref<HTMLDialogElement | null>(null);
 const toRemove = ref<{ name: string; version: string } | null>(null);
 const deleteData = ref(false);
+
+const vcDialog = ref<HTMLDialogElement | null>(null);
+const vcTarget = ref<{ name: string; version: string } | null>(null);
+const vcBusy = ref(false);
+
+const pathDialog = ref<HTMLDialogElement | null>(null);
+const pathTarget = ref<{ name: string; version: string; commands: string[] } | null>(null);
+const pathBusy = ref(false);
 
 let unlisten: UnlistenFn | undefined;
 
@@ -97,9 +105,59 @@ async function refreshModule(name: string) {
   manifests[name] = await api.registryModule(name);
 }
 
+/** Windows: asks first when the module needs the missing Visual C++ runtime. */
 async function install(name: string, version: string) {
+  let manifest = manifests[name];
+  if (!manifest) {
+    try {
+      manifest = manifests[name] = await api.registryModule(name);
+    } catch {
+      /* the install below reports the real problem */
+    }
+  }
+  if (manifest?.vc_redist_missing) {
+    vcTarget.value = { name, version };
+    vcDialog.value?.showModal();
+    return;
+  }
+  await installNow(name, version);
+}
+
+async function vcChoice(installRedist: boolean) {
+  const target = vcTarget.value;
+  if (!target) return;
+  if (installRedist) {
+    vcBusy.value = true;
+    const ok = await attempt(() => api.installVcRedist());
+    vcBusy.value = false;
+    if (ok) toast(t('modules.vcInstalled'));
+  }
+  vcDialog.value?.close();
+  await installNow(target.name, target.version);
+}
+
+/** After installing a module with commands, offers to put them on the global PATH. */
+function offerPath(name: string, version: string) {
+  const m = manifests[name];
+  const v = m?.versions.find((x) => x.version === version);
+  if (!m?.runtime || !v?.installed || v.default) return;
+  pathTarget.value = { name, version, commands: m.commands };
+  pathDialog.value?.showModal();
+}
+
+async function confirmPath() {
+  const target = pathTarget.value;
+  if (!target) return;
+  pathBusy.value = true;
+  await setDefault(target.name, target.version, true);
+  pathBusy.value = false;
+  pathDialog.value?.close();
+}
+
+async function installNow(name: string, version: string) {
   const k = key(name, version);
   pending.add(k);
+  let ok = false;
   try {
     const outcome = await api.installModule(name, version);
     toast(
@@ -111,12 +169,14 @@ async function install(name: string, version: string) {
     await refreshModule(name);
     // Companions changed too: refresh their open version lists.
     for (const c of outcome.companions) if (manifests[c]) await attempt(() => refreshModule(c));
+    ok = true;
   } catch (e) {
     toast(errorText(e), 'error');
   } finally {
     pending.delete(k);
     delete progress[k];
   }
+  if (ok) offerPath(name, version);
 }
 
 function askUninstall(name: string, version: string) {
@@ -128,7 +188,8 @@ function askUninstall(name: string, version: string) {
 async function setDefault(name: string, version: string, on: boolean) {
   const k = key(name, version);
   pending.add(k);
-  const ok = await attempt(() => api.setRuntime(name, on ? version : null));
+  // On: the version's commands go into the command folder, which joins the user's PATH.
+  const ok = await attempt(() => (on ? api.addToPath(name, version) : api.setRuntime(name, null)));
   if (ok) {
     toast(on ? t('modules.defaultSet', { name, version }) : t('modules.defaultUnset', { name }));
     await attempt(async () => (manifests[name] = await api.registryModule(name)));
@@ -338,6 +399,45 @@ onUnmounted(() => unlisten?.());
         <div class="dialog-actions">
           <button type="button" class="btn" @click="uninstallDialog?.close()">{{ t('common.cancel') }}</button>
           <button type="submit" class="btn danger solid"><AppIcon name="trash" />{{ t('common.uninstall') }}</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog ref="vcDialog" class="dialog" @close="vcTarget = null" @cancel="vcBusy && $event.preventDefault()">
+      <form method="dialog" class="dialog-body" @submit.prevent="vcChoice(true)">
+        <div class="dialog-head">
+          <span class="tile"><AppIcon name="shield" :size="22" /></span>
+          <div>
+            <h2>{{ t('modules.vcTitle', { name: vcTarget?.name ?? '' }) }}</h2>
+            <p>{{ t('modules.vcText', { name: vcTarget?.name ?? '' }) }}</p>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" class="btn" :disabled="vcBusy" @click="vcDialog?.close()">{{ t('common.cancel') }}</button>
+          <button type="button" class="btn" :disabled="vcBusy" @click="vcChoice(false)">{{ t('modules.vcSkip') }}</button>
+          <button type="submit" class="btn primary" :disabled="vcBusy">
+            <AppIcon :name="vcBusy ? 'restart' : 'download'" :class="{ spin: vcBusy }" />
+            {{ vcBusy ? t('modules.vcInstalling') : t('modules.vcInstall') }}
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog ref="pathDialog" class="dialog" @close="pathTarget = null" @cancel="pathBusy && $event.preventDefault()">
+      <form method="dialog" class="dialog-body" @submit.prevent="confirmPath">
+        <div class="dialog-head">
+          <span class="tile"><AppIcon name="terminal" :size="22" /></span>
+          <div>
+            <h2>{{ t('modules.pathTitle', { name: pathTarget?.name ?? '', version: pathTarget?.version ?? '' }) }}</h2>
+            <p>{{ t('modules.pathText', { commands: pathTarget?.commands.join(', ') ?? '' }) }}</p>
+          </div>
+        </div>
+        <p class="hint">{{ t('modules.pathFolder') }} <code class="mono">{{ store.info?.bin_dir }}</code></p>
+        <div class="dialog-actions">
+          <button type="button" class="btn" :disabled="pathBusy" @click="pathDialog?.close()">{{ t('modules.pathLater') }}</button>
+          <button type="submit" class="btn primary" :disabled="pathBusy">
+            <AppIcon :name="pathBusy ? 'restart' : 'terminal'" :class="{ spin: pathBusy }" />{{ t('modules.makeDefault') }}
+          </button>
         </div>
       </form>
     </dialog>

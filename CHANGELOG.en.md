@@ -5,6 +5,20 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Added
+
+- Git (portable) and Docker CLI modules in the Module Hub.
+- After installing a module with commands (PHP, Node.js, Git, Docker, …),
+  CheesEnv offers to add it to the global PATH so it works in any terminal;
+  also available in Settings → Terminal (PATH).
+- On Windows, modules that need the Microsoft Visual C++ Redistributable
+  (PHP, Apache, MySQL) offer to install it when it is missing.
+
+### Fixed
+
+- The `php` command is now available outside the built-in terminal, with
+  common extensions (openssl, mbstring, curl, …) enabled on Windows.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added

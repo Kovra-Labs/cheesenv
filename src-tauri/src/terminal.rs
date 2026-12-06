@@ -41,16 +41,33 @@ fn pty_err(e: impl std::fmt::Display) -> AppError {
 }
 
 /// Folders put in front of PATH: the default runtimes' shims, then the newest
-/// installed version of every other module (mysql, psql, redis-cli, …).
-pub fn path_dirs(layout: &Layout, installed: &[InstalledModule]) -> Vec<PathBuf> {
+/// installed version of every other module (mysql, psql, redis-cli, …). A
+/// module with command-line tools but no version on PATH (`defaults`) adds
+/// the folders of its newest version's tools.
+pub fn path_dirs(
+    layout: &Layout,
+    installed: &[InstalledModule],
+    defaults: &std::collections::BTreeMap<String, String>,
+) -> Vec<PathBuf> {
     let mut dirs = vec![layout.shim_dir()];
     let mut seen = std::collections::HashSet::new();
     // `installed` is sorted by name, newest version first.
     for m in installed {
-        if m.panel.is_some() || !m.shims.is_empty() || !seen.insert(m.name.clone()) {
+        if m.panel.is_some() || !seen.insert(m.name.clone()) {
             continue;
         }
         let dir = layout.module_dir(&m.name, &m.version);
+        if !m.shims.is_empty() {
+            if !defaults.contains_key(&m.name) {
+                for rel in m.shims.values() {
+                    let tool_dir = dir.join(rel).parent().map(PathBuf::from).unwrap_or_else(|| dir.clone());
+                    if tool_dir.is_dir() && !dirs.contains(&tool_dir) {
+                        dirs.push(tool_dir);
+                    }
+                }
+            }
+            continue;
+        }
         let bin = if m.bin_dir.is_empty() { dir } else { dir.join(&m.bin_dir) };
         if bin.is_dir() {
             dirs.push(bin);
@@ -201,11 +218,26 @@ mod tests {
                 installed_at: 0,
             }
         };
-        let installed = [module("mysql", "8.4", false), module("mysql", "8.0", false), module("phpmyadmin", "5", true)];
-        let dirs = path_dirs(&layout, &installed);
+        let tool = |name: &str| {
+            let mut m = module(name, "1.0", false);
+            std::fs::create_dir_all(layout.module_dir(name, "1.0").join("cli")).unwrap();
+            m.shims = BTreeMap::from([(name.to_string(), "cli/tool".to_string())]);
+            m
+        };
+        let installed = [
+            tool("git"),
+            module("mysql", "8.4", false),
+            module("mysql", "8.0", false),
+            tool("php"),
+            module("phpmyadmin", "5", true),
+        ];
+        let defaults = BTreeMap::from([("php".to_string(), "1.0".to_string())]);
+        let dirs = path_dirs(&layout, &installed, &defaults);
         assert_eq!(dirs[0], layout.shim_dir());
-        assert_eq!(dirs[1], layout.module_dir("mysql", "8.4").join("bin"));
+        assert_eq!(dirs[1], layout.module_dir("git", "1.0").join("cli"), "tools not on PATH yet");
+        assert_eq!(dirs[2], layout.module_dir("mysql", "8.4").join("bin"));
         assert!(!dirs.iter().any(|d| d.starts_with(layout.module_dir("mysql", "8.0"))), "newest only");
+        assert!(!dirs.iter().any(|d| d.starts_with(layout.modules().join("php"))), "default runs via its shim");
         assert!(!dirs.iter().any(|d| d.starts_with(layout.modules().join("phpmyadmin"))));
     }
 

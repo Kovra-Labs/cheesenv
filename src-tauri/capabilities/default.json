@@ -44,6 +44,10 @@
     "allow-terminal-write",
     "allow-terminal-resize",
     "allow-terminal-close",
+    "allow-global-path-status",
+    "allow-add-to-path",
+    "allow-remove-from-path",
+    "allow-install-vc-redist",
     "allow-check-update",
     "allow-install-update"
   ]
