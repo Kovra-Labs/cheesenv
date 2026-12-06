@@ -5,6 +5,8 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-06
+
 ### Changed
 
 - Git and Docker now show their official logos in the Module Hub.

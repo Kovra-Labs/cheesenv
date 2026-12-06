@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.4.1] - 2026-12-06
+
 ### Diubah
 
 - Logo Git dan Docker di Module Hub kini memakai logo resminya.
