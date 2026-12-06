@@ -5,6 +5,13 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Fixed
+
+- Windows: commands added to PATH (git, node, php, python, docker, …) now
+  work from every program, not only a terminal. Before, npm (`npm version`),
+  some VS Code extensions and other tools failed with `spawn EINVAL`.
+  Existing commands are updated automatically when the app opens.
+
 ## [0.4.2] - 2026-12-06
 
 ### Added

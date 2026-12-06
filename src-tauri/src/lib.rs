@@ -99,8 +99,12 @@ pub fn run() {
 
             // Built-in panels: installed/updated in the background on every start.
             commands::spawn_panel_setup(handle.clone());
-            // Docker CLI plugins installed by an older version (`docker compose`).
-            commands::sync_docker_plugins(&handle.state::<AppState>());
+            // Shims and Docker CLI plugins made by an older version.
+            {
+                let state = handle.state::<AppState>();
+                runtimes::refresh(&state.layout(), &state.settings().runtimes);
+                commands::sync_docker_plugins(&state);
+            }
 
             // Auto-start services flagged by the user (PRD §4 service manager).
             tauri::async_runtime::spawn(async move {
