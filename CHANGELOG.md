@@ -26,6 +26,11 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Diperbaiki
+
+- `php artisan serve` dari terminal mana pun di Windows tidak lagi gagal
+  dengan "Failed to listen" (PHP yang baru dipasang).
+
 ## [0.6.0] - 2026-12-07
 
 ### Ditambahkan

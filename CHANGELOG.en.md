@@ -5,6 +5,11 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Fixed
+
+- `php artisan serve` no longer fails with "Failed to listen" in any Windows
+  terminal (newly installed PHP).
+
 ## [0.6.0] - 2026-12-07
 
 ### Added

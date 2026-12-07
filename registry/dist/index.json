@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-06T10:48:45.758Z",
+  "updated": "2026-12-07T03:47:37.600Z",
   "modules": [
     {
       "name": "apache",
@@ -124,7 +124,7 @@
         "id": "Runtime PHP (PHP-FPM; FastCGI di Windows), multi-versi"
       },
       "latest": "8.4.23",
-      "manifest_sha256": "80f45048e9a2586dd6a41b84ceee34f5261c009fefebb094c4bc32c6bbcc24b4",
+      "manifest_sha256": "a3a1f392a8845e95f54a057d551db7e9fa837dca52ef1e2e5fa3522c84ff6bd6",
       "license": "PHP-3.01",
       "homepage": "https://www.php.net"
     },
