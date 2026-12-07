@@ -5,6 +5,8 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-07
+
 ### Added
 
 - Projects no longer have to be PHP: when creating one, pick its type

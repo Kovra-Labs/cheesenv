@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.6.0] - 2026-12-07
+
 ### Ditambahkan
 
 - Project tidak harus PHP lagi: saat membuat project, pilih jenisnya (Statis,
