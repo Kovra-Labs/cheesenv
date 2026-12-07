@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.6.1] - 2026-12-07
+
 ### Diperbaiki
 
 - `php artisan serve` dari terminal mana pun di Windows tidak lagi gagal
