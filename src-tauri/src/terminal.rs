@@ -59,9 +59,8 @@ pub fn path_dirs(
         let dir = layout.module_dir(&m.name, &m.version);
         if !m.shims.is_empty() {
             if !defaults.contains_key(&m.name) {
-                for rel in m.shims.values() {
-                    let tool_dir = dir.join(rel).parent().map(PathBuf::from).unwrap_or_else(|| dir.clone());
-                    if tool_dir.is_dir() && !dirs.contains(&tool_dir) {
+                for tool_dir in tool_dirs(layout, m) {
+                    if !dirs.contains(&tool_dir) {
                         dirs.push(tool_dir);
                     }
                 }
@@ -78,6 +77,19 @@ pub fn path_dirs(
         dirs.extend(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from));
     }
     dirs
+}
+
+/// Folders holding the command-line tools (shim targets) of module `m`.
+pub fn tool_dirs(layout: &Layout, m: &InstalledModule) -> Vec<PathBuf> {
+    let dir = layout.module_dir(&m.name, &m.version);
+    let mut out: Vec<PathBuf> = Vec::new();
+    for rel in m.shims.values() {
+        let tool_dir = dir.join(rel).parent().map(PathBuf::from).unwrap_or_else(|| dir.clone());
+        if tool_dir.is_dir() && !out.contains(&tool_dir) {
+            out.push(tool_dir);
+        }
+    }
+    out
 }
 
 fn default_shell() -> CommandBuilder {

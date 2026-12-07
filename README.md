@@ -38,7 +38,7 @@ CheesEnv runs on Windows, macOS, and Linux. It is free and open source under the
 - **Verified downloads**: every module is checked against a signed list before it is installed, and interrupted downloads resume where they stopped.
 - **One-click services**: start, stop, or restart one service or all of them, see their status live, and let crashed services restart on their own. Services can start automatically when the app opens.
 - **No port fights**: CheesEnv warns when a port is taken and suggests a free one. Every service listens on your own computer only.
-- **Projects on `.test` domains**: every folder in your projects folder opens at `<folder>.test`, with a PHP version per project and optional local HTTPS.
+- **Projects on `.test` domains**: every folder in your projects folder opens at `<folder>.test`: static sites, PHP (a version per project), or Node.js and Python apps, with optional local HTTPS.
 - **Built-in terminal**: tabs with every installed tool (`node`, `php`, `mysql`, `psql`, `redis-cli`, …) ready to use.
 - **Logs**: grouped by module; filter and follow the output of every service.
 - **System tray**: closing the window keeps your services running; quit from the tray icon to stop them all. Optionally start CheesEnv in the tray when you log in.
@@ -93,7 +93,9 @@ Download the installer for your system from the [Releases page](https://github.c
 Every folder in `~/CheesEnv/www` is a project that opens at `<folder>.test`. Create one with **Projects → New project**, or simply add a folder there (lowercase letters, digits, and dashes). If the folder has a `public/` subfolder, as in Laravel or Symfony, that becomes the site root.
 
 - **Domains**: click **Register domains** and confirm the administrator prompt once. CheesEnv adds the `.test` names to your hosts file and leaves everything else in it untouched.
+- **Project types**: a new project is **Static**, **PHP**, **Node.js**, or **Python** (types whose runtime is installed), and starts with files that run right away. Folders you add yourself are PHP when they hold `.php` files or `composer.json`, otherwise static; change the type on the project card.
 - **PHP per project**: pick a PHP version on each project card. CheesEnv starts that version together with the web server.
+- **Node.js and Python apps**: give the project the port its app listens on (3000 and 8000 by default) and start the app in the project terminal (`npm run dev`, `python app.py`); `<folder>.test` forwards to it, hot reload included. Pick a runtime version per project, and the project terminal uses it.
 - **Code editor**: **Code Editor** on a project card opens the folder in your editor. CheesEnv finds VS Code, Cursor, Windsurf, VSCodium, Zed, Sublime Text, and JetBrains IDEs (PhpStorm, WebStorm, PyCharm, IntelliJ IDEA) by itself; pick one under **Settings → General**, or leave it on automatic.
 - **HTTPS**: click **Enable HTTPS** and confirm once. Your projects then also open over `https://`. The certificate only works for `.test` and local addresses, so it cannot be misused for other websites. On Linux, install `libnss3-tools` (or `nss-tools`) so Chrome and Firefox trust it too.
 - **Ports on macOS and Linux**: projects open at `http://<folder>.test:8080/`. On Linux, **Use ports 80/443** lets you drop the `:8080`.

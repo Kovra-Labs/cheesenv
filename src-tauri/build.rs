@@ -27,7 +27,7 @@ const COMMANDS: &[&str] = &[
     "sync_projects",
     "create_project",
     "sync_hosts",
-    "set_project_php",
+    "set_project",
     "enable_https",
     "enable_low_ports",
     "open_project",

@@ -5,12 +5,25 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::{AppError, AppResult};
 use crate::paths::{parse_service_id, write_atomic};
+use crate::projects::Kind;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
 #[serde(default)]
 pub struct ServiceSettings {
     pub port: Option<u16>,
     pub autostart: bool,
+}
+
+/// How a project is served (see `projects::Kind`).
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(default)]
+pub struct ProjectSettings {
+    /// `None`: detected from its files.
+    pub kind: Option<Kind>,
+    /// Release line of its runtime (`8.3`, `24`, `3.14`); `None`: the default version.
+    pub runtime: Option<String>,
+    /// Port its own server listens on (Node.js, Python).
+    pub port: Option<u16>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -34,7 +47,10 @@ pub struct Settings {
     pub services: BTreeMap<String, ServiceSettings>,
     /// Default version per runtime module (e.g. `node` → `26.13.1`).
     pub runtimes: BTreeMap<String, String>,
-    /// PHP release line per project (`toko` → `8.3`); others use the newest PHP.
+    /// Kind, runtime version and app port per project folder.
+    pub projects: BTreeMap<String, ProjectSettings>,
+    /// Older settings: PHP release line per project, moved into `projects` on load.
+    #[serde(skip_serializing)]
     pub project_php: BTreeMap<String, String>,
 }
 
@@ -52,6 +68,7 @@ impl Default for Settings {
             terminal_keys: BTreeMap::new(),
             services: BTreeMap::new(),
             runtimes: BTreeMap::new(),
+            projects: BTreeMap::new(),
             project_php: BTreeMap::new(),
         }
     }
@@ -103,12 +120,23 @@ pub struct SettingsUpdate {
 
 impl Settings {
     pub fn load(path: &Path) -> Self {
-        match std::fs::read(path) {
+        let mut s: Self = match std::fs::read(path) {
             Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|e| {
                 eprintln!("[cheesenv] settings unreadable, using defaults: {e}");
                 Self::default()
             }),
             Err(_) => Self::default(),
+        };
+        s.migrate();
+        s
+    }
+
+    /// Moves the per-project PHP lines of older versions into `projects`.
+    fn migrate(&mut self) {
+        for (name, line) in std::mem::take(&mut self.project_php) {
+            let p = self.projects.entry(name).or_default();
+            p.kind.get_or_insert(Kind::Php);
+            p.runtime.get_or_insert(line);
         }
     }
 
@@ -225,6 +253,20 @@ mod tests {
         assert_eq!(s.language, "en", "rest of the file still loads");
         s.save(&path).unwrap();
         assert!(!std::fs::read_to_string(&path).unwrap().contains("registry_url"));
+    }
+
+    #[test]
+    fn per_project_php_moves_into_projects() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        std::fs::write(&path, r#"{"project_php":{"toko":"8.3"},"projects":{"api":{"kind":"node","port":3000}}}"#).unwrap();
+        let s = Settings::load(&path);
+        assert_eq!(s.projects["toko"], ProjectSettings { kind: Some(Kind::Php), runtime: Some("8.3".into()), port: None });
+        assert_eq!(s.projects["api"].port, Some(3000));
+        assert!(s.project_php.is_empty());
+        s.save(&path).unwrap();
+        assert!(!std::fs::read_to_string(&path).unwrap().contains("project_php"));
+        assert_eq!(Settings::load(&path), s, "saved once, loads the same");
     }
 
     #[test]

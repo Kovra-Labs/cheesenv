@@ -34,7 +34,7 @@
     "allow-sync-projects",
     "allow-create-project",
     "allow-sync-hosts",
-    "allow-set-project-php",
+    "allow-set-project",
     "allow-enable-https",
     "allow-enable-low-ports",
     "allow-open-project",

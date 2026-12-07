@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useRouter } from 'vue-router';
-import { api, isAppError, type ProjectsView } from '../api';
+import { api, isAppError, type Project, type ProjectKind, type ProjectSetup, type ProjectsView, type RuntimeVersion } from '../api';
 import { attempt, errorText, reloadServices, toast } from '../store';
 import AppIcon from '../components/AppIcon.vue';
+import ModuleLogo from '../components/ModuleLogo.vue';
 
 const { t } = useI18n();
 const router = useRouter();
@@ -14,7 +15,46 @@ const syncingHosts = ref(false);
 const showManual = ref(false);
 const createDialog = ref<HTMLDialogElement | null>(null);
 const newName = ref('');
+const newKind = ref<ProjectKind>('static');
+/** Release line; '' = the default version. */
+const newRuntime = ref('');
+const newPort = ref<number | null>(null);
 const creating = ref(false);
+const saving = ref<string | null>(null);
+
+const KINDS: ProjectKind[] = ['static', 'php', 'node', 'python'];
+const RUNTIME_OF: Record<ProjectKind, RuntimeVersion['name'] | null> = { static: null, php: 'php', node: 'node', python: 'python' };
+const DEFAULT_PORT: Record<ProjectKind, number> = { static: 3000, php: 3000, node: 3000, python: 8000 };
+const RUN_CMD: Record<ProjectKind, string> = { static: '', php: '', node: 'npm run dev', python: 'python app.py' };
+const RUNTIME_NAME: Record<RuntimeVersion['name'], string> = { php: 'PHP', node: 'Node.js', python: 'Python' };
+
+const isProxied = (kind: ProjectKind) => kind === 'node' || kind === 'python';
+const runtimeName = (kind: ProjectKind) => {
+  const r = RUNTIME_OF[kind];
+  return r ? RUNTIME_NAME[r] : '';
+};
+/** Installed versions of a kind's runtime, one per release line (the newest of each). */
+const linesOf = (kind: ProjectKind) =>
+  (view.value?.runtimes ?? [])
+    .filter((r) => r.name === RUNTIME_OF[kind])
+    .filter((r, i, all) => all.findIndex((x) => x.line === r.line) === i);
+const defaultOf = (kind: ProjectKind) => view.value?.runtimes.find((r) => r.name === RUNTIME_OF[kind] && r.default) ?? null;
+/** Its runtime is installed (static sites need none). */
+const available = (kind: ProjectKind) => !RUNTIME_OF[kind] || linesOf(kind).length > 0;
+const validPort = (port: number | null) => port !== null && Number.isInteger(port) && port >= 1024 && port <= 65535;
+
+/** The kind's usual port, past the ones other projects use. */
+function suggestPort(kind: ProjectKind, except?: string) {
+  const used = new Set((view.value?.projects ?? []).filter((p) => p.name !== except).map((p) => p.port));
+  let port = DEFAULT_PORT[kind];
+  while (used.has(port)) port++;
+  return port;
+}
+
+watch(newKind, (kind) => {
+  newRuntime.value = '';
+  newPort.value = isProxied(kind) ? suggestPort(kind) : null;
+});
 
 const enablingHttps = ref(false);
 const browserHint = ref(false);
@@ -22,6 +62,9 @@ const grantingPorts = ref<string | null>(null);
 
 const LABEL = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 const nameValid = computed(() => LABEL.test(newName.value));
+const newValid = computed(
+  () => nameValid.value && available(newKind.value) && (!isProxied(newKind.value) || validPort(newPort.value)),
+);
 
 const servers = computed(() => view.value?.servers ?? []);
 const readyServers = computed(() => servers.value.filter((s) => s.vhosts));
@@ -30,8 +73,7 @@ const outdated = computed(() => servers.value.filter((s) => !s.vhosts));
 const serving = computed(() => readyServers.value.find((s) => s.running) ?? null);
 const hasDomains = computed(() => view.value?.projects.some((p) => p.domain) ?? false);
 const phps = computed(() => view.value?.php ?? []);
-/** One choice per release line (the newest of each). */
-const phpLines = computed(() => phps.value.filter((p, i, all) => all.findIndex((x) => x.line === p.line) === i));
+const usesPhp = computed(() => view.value?.projects.some((p) => p.kind === 'php') ?? false);
 /** PHP versions projects use that are stopped while a web server serves them. */
 const stoppedPhp = computed(() => {
   if (!serving.value) return [];
@@ -68,16 +110,25 @@ async function syncHosts() {
 
 function openCreate() {
   newName.value = '';
+  newKind.value = 'static';
+  newRuntime.value = '';
+  newPort.value = null;
   createDialog.value?.showModal();
 }
 
 async function create() {
-  if (!nameValid.value || creating.value) return;
+  if (!newValid.value || creating.value) return;
   creating.value = true;
+  const kind = newKind.value;
   try {
-    view.value = await api.createProject(newName.value);
+    view.value = await api.createProject(newName.value, {
+      kind,
+      runtime: RUNTIME_OF[kind] ? newRuntime.value || null : null,
+      port: isProxied(kind) ? newPort.value : null,
+    });
     createDialog.value?.close();
-    toast(t('projects.created', { name: newName.value }));
+    toast(isProxied(kind) ? t('projects.createdApp', { name: newName.value, cmd: RUN_CMD[kind] }) : t('projects.created', { name: newName.value }));
+    if (kind === 'php') await reloadServices();
     // The user just asked for this domain: register it right away (one admin prompt).
     if (!view.value.hosts_synced) await syncHosts();
   } catch (e) {
@@ -87,17 +138,38 @@ async function create() {
   }
 }
 
-async function setPhp(name: string, line: string | null) {
+/** Saves a project's setup with `patch` applied; a new kind starts on its default version. */
+async function update(p: Project, patch: Partial<ProjectSetup>) {
+  const kind = patch.kind ?? p.kind;
+  const setup: ProjectSetup = {
+    kind,
+    // A chosen line that is no longer installed falls back to the default.
+    runtime: kind !== p.kind || p.runtime_missing ? null : p.runtime_line,
+    port: isProxied(kind) ? (p.port ?? suggestPort(kind, p.name)) : null,
+    ...patch,
+  };
+  saving.value = p.name;
   try {
-    view.value = await api.setProjectPhp(name, line);
-    const php = view.value.projects.find((p) => p.name === name)?.php;
-    const version = phps.value.find((p) => p.id === php)?.version ?? '';
-    toast(t('projects.phpChanged', { name, version }));
+    view.value = await api.setProject(p.name, setup);
+    toast(t('projects.updated', { name: p.name }));
     await reloadServices();
   } catch (e) {
     toast(errorText(e), 'error');
     await load();
+  } finally {
+    saving.value = null;
   }
+}
+
+function changePort(p: Project, input: HTMLInputElement) {
+  const port = input.valueAsNumber;
+  if (port === p.port) return;
+  if (!validPort(port)) {
+    input.value = String(p.port ?? '');
+    toast(t('projects.portInvalid'), 'error');
+    return;
+  }
+  void update(p, { port });
 }
 
 async function enableHttps() {
@@ -205,7 +277,7 @@ onMounted(load);
           {{ grantingPorts === s.id ? t('projects.hostsSyncing') : t('projects.lowPortsEnable') }}
         </button>
       </div>
-      <div v-if="servers.length && !phps.length" class="alert info">
+      <div v-if="servers.length && usesPhp && !phps.length" class="alert info">
         <AppIcon name="info" />
         <span>{{ t('projects.noPhp') }}</span>
       </div>
@@ -257,28 +329,67 @@ onMounted(load);
 
       <TransitionGroup v-if="view.projects.length" tag="section" name="list" class="list">
         <article v-for="p in view.projects" :key="p.name" class="card project">
-          <span class="tile"><AppIcon name="globe" :size="22" /></span>
+          <ModuleLogo :name="p.kind" category="web-server" />
           <div class="project-info">
             <div class="title">
               <h3>{{ p.domain ?? p.name }}</h3>
-              <span v-if="p.doc_root !== p.path" class="badge info mono" :title="t('projects.publicRootHint')">
+              <span v-if="p.doc_root !== p.path && !isProxied(p.kind)" class="badge info mono" :title="t('projects.publicRootHint')">
                 {{ t('projects.publicRoot') }}
               </span>
             </div>
             <p v-if="p.domain" class="hint mono path">{{ p.path }}</p>
             <p v-else class="bad-name">{{ t('projects.invalidName') }}</p>
-            <label v-if="p.domain && phps.length" class="php-pick">
-              <span class="label">{{ t('projects.php') }}</span>
-              <select
-                class="select"
-                :value="p.php_missing ? '' : (p.php_line ?? '')"
-                @change="setPhp(p.name, ($event.target as HTMLSelectElement).value || null)"
-              >
-                <option value="">{{ t('projects.phpDefault', { version: phps[0].version }) }}</option>
-                <option v-for="php in phpLines" :key="php.line" :value="php.line">PHP {{ php.version }}</option>
-              </select>
-            </label>
-            <p v-if="p.php_missing" class="bad-name">{{ t('projects.phpMissing', { line: p.php_line }) }}</p>
+            <div v-if="p.domain" class="setup">
+              <label class="pick">
+                <span class="label">{{ t('projects.kind') }}</span>
+                <select
+                  class="select"
+                  :value="p.kind"
+                  :disabled="saving === p.name"
+                  :title="p.kind_set ? undefined : t('projects.kindDetected')"
+                  @change="update(p, { kind: ($event.target as HTMLSelectElement).value as ProjectKind })"
+                >
+                  <option v-for="k in KINDS" :key="k" :value="k" :disabled="k !== p.kind && !available(k)">
+                    {{ t(`projects.kinds.${k}`) }}{{ available(k) ? '' : ` (${t('projects.notInstalled')})` }}
+                  </option>
+                </select>
+              </label>
+              <label v-if="RUNTIME_OF[p.kind] && linesOf(p.kind).length" class="pick">
+                <span class="label">{{ runtimeName(p.kind) }}</span>
+                <select
+                  class="select"
+                  :value="p.runtime_missing ? '' : (p.runtime_line ?? '')"
+                  :disabled="saving === p.name"
+                  @change="update(p, { runtime: ($event.target as HTMLSelectElement).value || null })"
+                >
+                  <option value="">{{ t('projects.runtimeDefault', { version: defaultOf(p.kind)?.version ?? '' }) }}</option>
+                  <option v-for="r in linesOf(p.kind)" :key="r.line" :value="r.line">{{ runtimeName(p.kind) }} {{ r.version }}</option>
+                </select>
+              </label>
+              <label v-if="isProxied(p.kind)" class="pick">
+                <span class="label">{{ t('projects.port') }}</span>
+                <input
+                  class="input mono port"
+                  type="number"
+                  min="1024"
+                  max="65535"
+                  :value="p.port ?? ''"
+                  :disabled="saving === p.name"
+                  @change="changePort(p, $event.target as HTMLInputElement)"
+                />
+              </label>
+            </div>
+            <p v-if="p.domain && !available(p.kind)" class="bad-name">
+              {{ t('projects.runtimeNotInstalled', { name: runtimeName(p.kind) }) }}
+              <RouterLink to="/modules">{{ t('dashboard.browse') }}</RouterLink>
+            </p>
+            <p v-else-if="p.runtime_missing" class="bad-name">
+              {{ t('projects.runtimeMissing', { name: runtimeName(p.kind), line: p.runtime_line }) }}
+            </p>
+            <p v-if="p.domain && isProxied(p.kind) && p.port" class="hint">
+              {{ t('projects.proxyHint', { domain: p.domain, port: p.port }) }}
+              <code class="mono">{{ RUN_CMD[p.kind] }}</code>
+            </p>
           </div>
           <div class="row actions">
             <button class="btn" @click="openTerminal(p.name)"><AppIcon name="terminal" />{{ t('nav.terminal') }}</button>
@@ -315,7 +426,7 @@ onMounted(load);
       <div v-for="i in 3" :key="i" class="skeleton" style="height: 84px" />
     </div>
 
-    <dialog ref="createDialog" class="dialog" :aria-label="t('projects.newTitle')">
+    <dialog ref="createDialog" class="dialog create" :aria-label="t('projects.newTitle')">
       <form method="dialog" class="dialog-body" @submit.prevent="create">
         <div class="dialog-head">
           <span class="tile new"><AppIcon name="folder" :size="22" /></span>
@@ -341,9 +452,48 @@ onMounted(load);
             {{ t('projects.namePattern') }}
           </span>
         </label>
+        <fieldset class="field kinds">
+          <legend class="label">{{ t('projects.kind') }}</legend>
+          <label v-for="k in KINDS" :key="k" class="kind" :class="{ active: newKind === k, off: !available(k) }">
+            <input v-model="newKind" type="radio" name="project-kind" :value="k" :disabled="!available(k)" />
+            <ModuleLogo :name="k" category="web-server" />
+            <span class="kind-text">
+              <strong>{{ t(`projects.kinds.${k}`) }}</strong>
+              <span class="hint">{{ available(k) ? t(`projects.kindHints.${k}`) : t('projects.notInstalled') }}</span>
+            </span>
+          </label>
+        </fieldset>
+        <p v-if="KINDS.some((k) => !available(k))" class="hint">
+          {{ t('projects.moreKinds') }} <RouterLink to="/modules" @click="createDialog?.close()">{{ t('dashboard.browse') }}</RouterLink>
+        </p>
+        <div v-if="RUNTIME_OF[newKind] || isProxied(newKind)" class="row options">
+          <label v-if="RUNTIME_OF[newKind] && linesOf(newKind).length" class="field spacer">
+            <span class="label">{{ t('projects.version') }}</span>
+            <select v-model="newRuntime" class="select">
+              <option value="">{{ t('projects.runtimeDefault', { version: defaultOf(newKind)?.version ?? '' }) }}</option>
+              <option v-for="r in linesOf(newKind)" :key="r.line" :value="r.line">{{ runtimeName(newKind) }} {{ r.version }}</option>
+            </select>
+          </label>
+          <label v-if="isProxied(newKind)" class="field">
+            <span class="label">{{ t('projects.port') }}</span>
+            <input
+              v-model.number="newPort"
+              class="input mono port"
+              type="number"
+              min="1024"
+              max="65535"
+              required
+              :aria-invalid="!validPort(newPort)"
+            />
+          </label>
+        </div>
+        <p v-if="isProxied(newKind) && validPort(newPort)" class="hint">
+          {{ t('projects.proxyHint', { domain: `${nameValid ? newName : 'my-app'}.test`, port: newPort }) }}
+          <code class="mono">{{ RUN_CMD[newKind] }}</code>
+        </p>
         <div class="dialog-actions">
           <button type="button" class="btn" @click="createDialog?.close()">{{ t('common.cancel') }}</button>
-          <button type="submit" class="btn primary" :disabled="!nameValid || creating">
+          <button type="submit" class="btn primary" :disabled="!newValid || creating">
             <AppIcon :name="creating ? 'restart' : 'check'" :class="{ spin: creating }" />{{ t('projects.create') }}
           </button>
         </div>
@@ -415,23 +565,104 @@ onMounted(load);
   font-size: 13.5px;
 }
 
-.php-pick {
+.setup {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 8px 16px;
   margin-top: 4px;
 }
 
-.php-pick .label {
+.pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pick .label {
   color: var(--ink-2);
   font-size: 13px;
   font-weight: 600;
 }
 
-.php-pick .select {
+.pick .select,
+.pick .input {
   height: 32px;
   padding: 0 8px;
   font-size: 13px;
+}
+
+.input.port {
+  width: 96px;
+}
+
+.dialog.create {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.kinds {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.kinds legend {
+  margin-bottom: 8px;
+  padding: 0;
+}
+
+.kind {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.kind input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.kind:hover {
+  border-color: var(--ink-3);
+}
+
+.kind.active {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--ring);
+}
+
+.kind:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.kind.off {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.kind-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.options {
+  align-items: flex-end;
+  gap: 12px;
+}
+
+code.mono {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 12.5px;
 }
 
 .tls {

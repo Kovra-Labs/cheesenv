@@ -26,6 +26,20 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Ditambahkan
+
+- Project tidak harus PHP lagi: saat membuat project, pilih jenisnya (Statis,
+  PHP, Node.js, atau Python) dari modul yang terpasang, lengkap dengan file
+  awal yang langsung jalan.
+- Project Node.js dan Python dibuka di `<nama>.test` lewat port aplikasinya
+  (termasuk hot reload), dan versi runtime-nya bisa dipilih per project;
+  terminal project memakai versi itu.
+
+### Diubah
+
+- Jenis, versi runtime, dan port project bisa diganti langsung di kartunya.
+  Project lama tetap jalan seperti sebelumnya.
+
 ## [0.5.0] - 2026-12-06
 
 ### Dihapus

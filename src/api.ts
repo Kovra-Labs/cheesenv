@@ -164,6 +164,9 @@ export interface LogChunk {
   reset: boolean;
 }
 
+/** How a project is served: files, PHP-FPM, or a proxy to its own server. */
+export type ProjectKind = 'static' | 'php' | 'node' | 'python';
+
 export interface Project {
   name: string;
   /** `<name>.test`, or null when the folder name is not a valid domain label. */
@@ -171,12 +174,36 @@ export interface Project {
   path: string;
   /** Folder served as web root (`public/` when present). */
   doc_root: string;
+  kind: ProjectKind;
+  /** The kind was chosen (false: detected from its files). */
+  kind_set: boolean;
+  /** Chosen runtime release line (`8.3`, `24`); null = the default version. */
+  runtime_line: string | null;
+  /** Runtime version it uses; null when that runtime is not installed. */
+  runtime_version: string | null;
+  /** The chosen line is not installed (the default version is used meanwhile). */
+  runtime_missing: boolean;
+  /** Port its own server listens on (Node.js, Python). */
+  port: number | null;
   /** PHP service id handling its `.php` files. */
   php: string | null;
-  /** Chosen PHP release line (`8.3`); null = the newest PHP. */
-  php_line: string | null;
-  /** The chosen line is not installed (the newest PHP serves it meanwhile). */
-  php_missing: boolean;
+}
+
+/** What a project is built with, sent when creating or changing it. */
+export interface ProjectSetup {
+  kind: ProjectKind;
+  runtime: string | null;
+  port: number | null;
+}
+
+/** An installed PHP, Node.js or Python version. */
+export interface RuntimeVersion {
+  name: 'php' | 'node' | 'python';
+  version: string;
+  /** Release line projects choose (`8.3`, `24`, `3.14`). */
+  line: string;
+  /** Used by projects that choose no version. */
+  default: boolean;
 }
 
 export interface WebServer {
@@ -213,6 +240,8 @@ export interface ProjectsView {
   servers: WebServer[];
   /** Installed PHP versions, newest (the default) first. */
   php: PhpVersion[];
+  /** Installed PHP, Node.js and Python versions, newest first per runtime. */
+  runtimes: RuntimeVersion[];
   tls: { enabled: boolean; trusted: boolean };
   hosts_synced: boolean;
   hosts_file: string;
@@ -296,15 +325,15 @@ export const api = {
 
   /** Regenerates the web servers' vhosts from www/ and returns the projects. */
   syncProjects: () => invoke<ProjectsView>('sync_projects'),
-  createProject: (name: string) => invoke<ProjectsView>('create_project', { name }),
+  createProject: (name: string, setup: ProjectSetup) => invoke<ProjectsView>('create_project', { name, setup }),
   /** Writes the `.test` domains to the hosts file (administrator prompt). */
   syncHosts: () => invoke<void>('sync_hosts'),
   openProject: (name: string) => invoke<void>('open_project', { name }),
   /** Code editors installed on this computer. */
   listEditors: () => invoke<Editor[]>('list_editors'),
   openInEditor: (name: string) => invoke<void>('open_in_editor', { name }),
-  /** PHP release line for a project (`8.3`), or null for the newest. */
-  setProjectPhp: (name: string, line: string | null) => invoke<ProjectsView>('set_project_php', { name, line }),
+  /** Kind, runtime release line (null: the default) and app port of a project. */
+  setProject: (name: string, setup: ProjectSetup) => invoke<ProjectsView>('set_project', { name, setup }),
   /** Creates and trusts the local CA (administrator prompt), then serves HTTPS. */
   enableHttps: () => invoke<BrowserTrust>('enable_https'),
   /** Linux: lets nginx use ports 80/443 (administrator prompt). */

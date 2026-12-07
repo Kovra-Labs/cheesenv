@@ -155,7 +155,7 @@ pub fn run() {
             commands::sync_projects,
             commands::create_project,
             commands::sync_hosts,
-            commands::set_project_php,
+            commands::set_project,
             commands::enable_https,
             commands::enable_low_ports,
             commands::open_project,
@@ -329,7 +329,7 @@ mod e2e {
         assert_eq!(get("toko.test", "/some/route?x=1").await.1, "php:toko.test@8.4", "pretty URLs reach index.php");
         assert!(get("localhost", "/").await.1.contains("It works!"), "localhost still serves www/");
 
-        projects::create(&layout, "blog").unwrap();
+        projects::create(&layout, "blog", projects::Kind::Static, None).unwrap();
         commands::apply_vhosts(&st).await.unwrap();
         tokio::time::sleep(Duration::from_millis(800)).await;
         assert!(get("blog.test", "/").await.1.contains("<h1>blog.test</h1>"), "new project served after restart");
@@ -337,7 +337,10 @@ mod e2e {
         // Per-project PHP: toko on 8.3 while 8.4 keeps serving the others.
         let php83 = install_version(&st, "php", Some("8.3.32")).await;
         st.update_settings(|s| {
-            s.project_php.insert("toko".into(), "8.3".into());
+            s.projects.insert(
+                "toko".into(),
+                settings::ProjectSettings { kind: Some(projects::Kind::Php), runtime: Some("8.3".into()), port: None },
+            );
             Ok(())
         })
         .unwrap();

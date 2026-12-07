@@ -14,6 +14,13 @@ use crate::error::{AppError, AppResult};
 use crate::modules::InstalledModule;
 use crate::paths::Layout;
 
+/// Release line a project chooses: the major for Node.js (`24`), else
+/// major.minor (`8.3`, `3.14`).
+pub fn line(name: &str, version: &str) -> String {
+    let parts = if name == "node" { 1 } else { 2 };
+    version.split('.').take(parts).collect::<Vec<_>>().join(".")
+}
+
 /// The file a shell finds for `cmd` (tests read it).
 #[cfg(test)]
 fn shim_path(dir: &Path, cmd: &str) -> PathBuf {
@@ -216,6 +223,13 @@ mod tests {
     /// On Unix this follows the symlink, so it returns the target's content.
     fn shim_content(layout: &Layout, cmd: &str) -> Option<String> {
         std::fs::read_to_string(shim_path(&layout.shim_dir(), cmd)).ok()
+    }
+
+    #[test]
+    fn release_lines() {
+        assert_eq!(line("node", "24.22.3"), "24");
+        assert_eq!(line("php", "8.3.32"), "8.3");
+        assert_eq!(line("python", "3.14.10"), "3.14");
     }
 
     #[test]

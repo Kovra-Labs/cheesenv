@@ -1,4 +1,4 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, State};
 use tauri_plugin_opener::OpenerExt;
@@ -8,7 +8,8 @@ use crate::modules::{self, InstalledModule};
 use crate::paths::{parse_service_id, service_id, validate_name, validate_version};
 use crate::ports::{self, PortCheck};
 use crate::registry::{compare_versions, platform_key, IndexEntry, LoadedIndex, ModuleManifest};
-use crate::settings::{ServiceSettings, Settings, SettingsUpdate};
+use crate::projects::Kind;
+use crate::settings::{ProjectSettings, ServiceSettings, Settings, SettingsUpdate};
 use crate::state::AppState;
 use crate::supervisor::Status;
 use crate::terminal::Terminals;
@@ -944,16 +945,34 @@ pub struct PhpView {
     running: bool,
 }
 
+/// An installed version of a runtime projects choose (PHP, Node.js, Python).
+#[derive(Serialize)]
+pub struct RuntimeView {
+    name: String,
+    version: String,
+    /// Release line projects choose (`8.3`, `24`, `3.14`).
+    line: String,
+    /// Used by projects that choose no version.
+    default: bool,
+}
+
 #[derive(Serialize)]
 pub struct ProjectView {
     #[serde(flatten)]
     project: projects::Project,
+    kind: Kind,
+    /// The kind was chosen (`false`: detected from its files).
+    kind_set: bool,
+    /// Release line chosen for its runtime; `None` = the default version.
+    runtime_line: Option<String>,
+    /// Version of the runtime it uses (`None`: the runtime is not installed).
+    runtime_version: Option<String>,
+    /// The chosen line is not installed (the default version is used meanwhile).
+    runtime_missing: bool,
+    /// Port its own server listens on (Node.js, Python).
+    port: Option<u16>,
     /// PHP service its `.php` files go to.
     php: Option<String>,
-    /// Release line chosen for it; `None` = the newest PHP.
-    php_line: Option<String>,
-    /// The chosen line is not installed (the newest PHP serves it meanwhile).
-    php_missing: bool,
 }
 
 #[derive(Serialize)]
@@ -970,6 +989,8 @@ pub struct ProjectsView {
     servers: Vec<WebServerView>,
     /// Installed PHP versions, newest first (the first is the default).
     php: Vec<PhpView>,
+    /// Installed versions of PHP, Node.js and Python, newest first per runtime.
+    runtimes: Vec<RuntimeView>,
     tls: TlsView,
     /// The hosts file lists exactly the projects' domains.
     hosts_synced: bool,
@@ -987,33 +1008,60 @@ fn web_servers(layout: &crate::paths::Layout) -> Vec<InstalledModule> {
         .collect()
 }
 
-/// Installed PHP-FPM services, newest first (`list_installed` order).
-fn php_modules(layout: &crate::paths::Layout) -> Vec<InstalledModule> {
-    modules::list_installed(layout).into_iter().filter(|m| m.name == "php" && m.service.is_some()).collect()
+/// Runtimes projects choose a version of (see `projects::Kind::runtime`).
+const PROJECT_RUNTIMES: [&str; 3] = ["php", "node", "python"];
+
+/// Installed versions of runtime `name`, newest first (`list_installed`
+/// order); for PHP, those with an FPM service.
+fn runtime_list(installed: &[InstalledModule], name: &str) -> Vec<InstalledModule> {
+    installed.iter().filter(|m| m.name == name && (name != "php" || m.service.is_some())).cloned().collect()
 }
 
-/// `8.3.32` → `8.3`.
-fn php_line(version: &str) -> String {
-    version.split('.').take(2).collect::<Vec<_>>().join(".")
+/// Version used when a project chooses none: the default on PATH for Node.js
+/// and Python; PHP projects keep the newest PHP.
+fn default_runtime<'a>(settings: &'a Settings, name: &str) -> Option<&'a String> {
+    (name != "php").then(|| settings.runtimes.get(name)).flatten()
 }
 
-/// The PHP serving a project: the newest of its chosen line, else the newest.
-fn php_for<'a>(phps: &'a [InstalledModule], line: Option<&String>) -> Option<&'a InstalledModule> {
-    line.and_then(|l| phps.iter().find(|m| &php_line(&m.version) == l)).or(phps.first())
+/// The version of one runtime (`mods`, newest first) a project uses: the
+/// newest of its chosen line, else `default`, else the newest.
+fn runtime_for<'a>(mods: &'a [InstalledModule], line: Option<&String>, default: Option<&String>) -> Option<&'a InstalledModule> {
+    line.and_then(|l| mods.iter().find(|m| &runtimes::line(&m.name, &m.version) == l))
+        .or_else(|| default.and_then(|v| mods.iter().find(|m| &m.version == v)))
+        .or(mods.first())
+}
+
+/// Kind of project `p` and the runtime version it uses (`None`: none needed or installed).
+fn project_runtime(settings: &Settings, installed: &[InstalledModule], p: &projects::Project) -> (Kind, Option<InstalledModule>) {
+    let cfg = settings.projects.get(&p.name);
+    let kind = projects::kind_of(p, cfg);
+    let Some(name) = kind.runtime() else { return (kind, None) };
+    let mods = runtime_list(installed, name);
+    let m = runtime_for(&mods, cfg.and_then(|c| c.runtime.as_ref()), default_runtime(settings, name)).cloned();
+    (kind, m)
 }
 
 fn service_port(state: &AppState, m: &InstalledModule) -> Option<u16> {
     state.port_for(&service_id(&m.name, &m.version), m.service.as_ref()?)
 }
 
-/// Each project with the PHP-FPM port of its PHP version.
+/// Each project with where its requests go: its PHP-FPM, its app's port, or files only.
 fn sites(state: &AppState, list: &[projects::Project]) -> Vec<projects::Site> {
-    let phps = php_modules(&state.layout());
-    let choice = state.settings().project_php;
+    let settings = state.settings();
+    let installed = modules::list_installed(&state.layout());
     list.iter()
-        .map(|p| projects::Site {
-            php_port: php_for(&phps, choice.get(&p.name)).and_then(|m| service_port(state, m)),
-            project: p.clone(),
+        .map(|p| {
+            let (kind, m) = project_runtime(&settings, &installed, p);
+            let backend = match kind {
+                Kind::Php => m.and_then(|m| service_port(state, &m)).map_or(projects::Backend::Files, projects::Backend::Php),
+                k if k.proxied() => settings
+                    .projects
+                    .get(&p.name)
+                    .and_then(|c| c.port)
+                    .map_or(projects::Backend::Files, projects::Backend::Proxy),
+                _ => projects::Backend::Files,
+            };
+            projects::Site { project: p.clone(), backend }
         })
         .collect()
 }
@@ -1023,11 +1071,12 @@ fn sites(state: &AppState, list: &[projects::Project]) -> Vec<projects::Site> {
 /// setting (as if set on the Services page) and restarted when running.
 async fn ensure_php_ports(state: &AppState, list: &[projects::Project]) -> AppResult<()> {
     let layout = state.layout();
-    let phps = php_modules(&layout);
-    let choice = state.settings().project_php;
-    let mut used: Vec<&InstalledModule> = Vec::new();
+    let installed = modules::list_installed(&layout);
+    let phps = runtime_list(&installed, "php");
+    let settings = state.settings();
+    let mut used: Vec<InstalledModule> = Vec::new();
     for p in list {
-        if let Some(m) = php_for(&phps, choice.get(&p.name)) {
+        if let (Kind::Php, Some(m)) = project_runtime(&settings, &installed, p) {
             if !used.iter().any(|u| u.version == m.version) {
                 used.push(m);
             }
@@ -1035,7 +1084,7 @@ async fn ensure_php_ports(state: &AppState, list: &[projects::Project]) -> AppRe
     }
     used.sort_by_key(|m| phps.iter().position(|x| x.version == m.version));
     let mut taken = std::collections::HashSet::new();
-    for m in used {
+    for m in &used {
         let Some(port) = service_port(state, m) else { continue };
         if taken.insert(port) {
             continue;
@@ -1150,33 +1199,52 @@ async fn projects_view(state: &AppState) -> ProjectsView {
             id,
         });
     }
-    let phps = php_modules(&layout);
+    let installed = modules::list_installed(&layout);
+    let settings = state.settings();
     let mut php = Vec::new();
-    for m in &phps {
+    for m in &runtime_list(&installed, "php") {
         let id = service_id(&m.name, &m.version);
         php.push(PhpView {
             port: service_port(state, m),
             running: is_running(state, &id).await,
-            line: php_line(&m.version),
+            line: runtimes::line(&m.name, &m.version),
             version: m.version.clone(),
             id,
         });
     }
-    let choice = state.settings().project_php;
+    let mut runtimes_view = Vec::new();
+    for name in PROJECT_RUNTIMES {
+        let mods = runtime_list(&installed, name);
+        let default = runtime_for(&mods, None, default_runtime(&settings, name)).map(|m| m.version.clone());
+        runtimes_view.extend(mods.into_iter().map(|m| RuntimeView {
+            default: default.as_ref() == Some(&m.version),
+            line: runtimes::line(&m.name, &m.version),
+            name: m.name,
+            version: m.version,
+        }));
+    }
     let projects = list
         .into_iter()
         .map(|p| {
-            let line = choice.get(&p.name).cloned();
+            let cfg = settings.projects.get(&p.name);
+            let (kind, m) = project_runtime(&settings, &installed, &p);
+            let line = cfg.and_then(|c| c.runtime.clone()).filter(|_| kind.runtime().is_some());
+            let mods = kind.runtime().map(|r| runtime_list(&installed, r)).unwrap_or_default();
             ProjectView {
-                php: php_for(&phps, line.as_ref()).map(|m| service_id(&m.name, &m.version)),
-                php_missing: line.as_ref().is_some_and(|l| !phps.iter().any(|m| &php_line(&m.version) == l)),
-                php_line: line,
+                runtime_missing: line.as_ref().is_some_and(|l| !mods.iter().any(|m| &runtimes::line(&m.name, &m.version) == l)),
+                php: m.as_ref().filter(|_| kind == Kind::Php).map(|m| service_id(&m.name, &m.version)),
+                runtime_version: m.map(|m| m.version),
+                port: cfg.and_then(|c| c.port).filter(|_| kind.proxied()),
+                kind_set: cfg.is_some_and(|c| c.kind.is_some()),
+                runtime_line: line,
+                kind,
                 project: p,
             }
         })
         .collect();
     ProjectsView {
-        editor: editors::resolve(&state.settings().editor).map(|e| e.name),
+        runtimes: runtimes_view,
+        editor: editors::resolve(&settings.editor).map(|e| e.name),
         hosts_synced: hosts::in_sync(&domains),
         hosts_file: hosts::hosts_path().display().to_string(),
         hosts_lines: domains.iter().map(|d| format!("127.0.0.1 {d}")).collect(),
@@ -1193,40 +1261,108 @@ pub async fn sync_projects(state: State<'_, AppState>) -> Cmd<ProjectsView> {
     Ok(projects_view(&state).await)
 }
 
-#[tauri::command]
-pub async fn create_project(state: State<'_, AppState>, name: String) -> Cmd<ProjectsView> {
-    projects::create(&state.layout(), &name)?;
-    apply_vhosts(&state).await?;
-    Ok(projects_view(&state).await)
+/// What a project is built with, as chosen in the UI.
+#[derive(Debug, Deserialize)]
+pub struct ProjectSetup {
+    kind: Kind,
+    /// Release line of its runtime; `None`: the default version.
+    runtime: Option<String>,
+    /// Port its own server listens on (required for Node.js and Python).
+    port: Option<u16>,
 }
 
-/// Chooses the PHP release line (`8.3`) of a project, or the newest (`None`).
-/// The chosen PHP is started when a web server runs, so the site keeps working.
-#[tauri::command]
-pub async fn set_project_php(state: State<'_, AppState>, name: String, line: Option<String>) -> Cmd<ProjectsView> {
-    let layout = state.layout();
-    find_project(&layout, &name)?;
-    let phps = php_modules(&layout);
-    if let Some(l) = &line {
-        if !phps.iter().any(|m| &php_line(&m.version) == l) {
-            return Err(AppError::NotFound(format!("php {l}")));
+/// Checks `setup` of project `name` against the installed runtimes and the
+/// ports in use; returns what is stored.
+fn checked_setup(state: &AppState, name: &str, setup: ProjectSetup) -> AppResult<ProjectSettings> {
+    let runtime = match (setup.kind.runtime(), setup.runtime) {
+        (_, None) => None,
+        (None, Some(_)) => return Err(AppError::InvalidInput("runtime".into())),
+        (Some(r), Some(line)) => {
+            let installed = modules::list_installed(&state.layout());
+            if !runtime_list(&installed, r).iter().any(|m| runtimes::line(&m.name, &m.version) == line) {
+                return Err(AppError::NotFound(format!("{r} {line}")));
+            }
+            Some(line)
         }
+    };
+    let port = match setup.kind.proxied() {
+        true => Some(check_app_port(state, name, setup.port.ok_or_else(|| AppError::InvalidInput("port".into()))?)?),
+        false => None,
+    };
+    Ok(ProjectSettings { kind: Some(setup.kind), runtime, port })
+}
+
+/// An app's port must not be a CheesEnv service's (the proxy would call
+/// itself, or a database) nor another project's.
+fn check_app_port(state: &AppState, name: &str, port: u16) -> AppResult<u16> {
+    if port < 1024 {
+        return Err(AppError::InvalidInput("port".into()));
     }
-    state.update_settings(|s| {
-        match &line {
-            Some(l) => s.project_php.insert(name.clone(), l.clone()),
-            None => s.project_php.remove(&name),
-        };
-        Ok(())
-    })?;
-    apply_vhosts(&state).await?;
+    let layout = state.layout();
+    let mut taken = reserved_ports(state, "");
+    taken.extend(web_servers(&layout).iter().filter_map(|m| service_port(state, m)).filter_map(projects::https_port));
+    let settings = state.settings();
+    let existing: std::collections::HashSet<String> = projects::list(&layout).into_iter().map(|p| p.name).collect();
+    taken.extend(
+        settings
+            .projects
+            .iter()
+            .filter(|(n, c)| n.as_str() != name && existing.contains(n.as_str()) && c.kind.is_some_and(Kind::proxied))
+            .filter_map(|(_, c)| c.port),
+    );
+    if taken.contains(&port) {
+        let suggestion = (port.saturating_add(1)..=u16::MAX).find(|p| !taken.contains(p));
+        return Err(AppError::PortInUse { port, suggestion });
+    }
+    Ok(port)
+}
+
+/// Starts the PHP of project `name` while a web server runs, so its site keeps working.
+async fn start_project_php(state: &AppState, name: &str) -> AppResult<()> {
+    let layout = state.layout();
     let mut serving = false;
     for m in web_servers(&layout) {
         serving |= state.supervisor.is_active(&service_id(&m.name, &m.version)).await;
     }
-    if let (true, Some(m)) = (serving, php_for(&phps, line.as_ref())) {
-        start_service_inner(&state, &service_id(&m.name, &m.version)).await?;
+    if !serving {
+        return Ok(());
     }
+    let p = find_project(&layout, name)?;
+    if let (Kind::Php, Some(m)) = project_runtime(&state.settings(), &modules::list_installed(&layout), &p) {
+        start_service_inner(state, &service_id(&m.name, &m.version)).await?;
+    }
+    Ok(())
+}
+
+/// Creates `www/<name>` with the starter files of its kind.
+#[tauri::command]
+pub async fn create_project(state: State<'_, AppState>, name: String, setup: ProjectSetup) -> Cmd<ProjectsView> {
+    if !projects::is_valid_label(&name) {
+        return Err(AppError::InvalidInput(format!("project name '{name}'")));
+    }
+    let cfg = checked_setup(&state, &name, setup)?;
+    projects::create(&state.layout(), &name, cfg.kind.unwrap_or(Kind::Static), cfg.port)?;
+    state.update_settings(|s| {
+        s.projects.insert(name.clone(), cfg);
+        Ok(())
+    })?;
+    apply_vhosts(&state).await?;
+    start_project_php(&state, &name).await?;
+    Ok(projects_view(&state).await)
+}
+
+/// Chooses a project's kind, runtime release line (`8.3`, `24`; `None`: the
+/// default) and app port. Its files are left as they are.
+#[tauri::command]
+pub async fn set_project(state: State<'_, AppState>, name: String, setup: ProjectSetup) -> Cmd<ProjectsView> {
+    find_project(&state.layout(), &name)?;
+    let cfg = checked_setup(&state, &name, setup)?;
+    state.update_settings(|s| {
+        s.projects.insert(name.clone(), cfg);
+        Ok(())
+    })?;
+    apply_vhosts(&state).await?;
+    start_project_php(&state, &name).await?;
     Ok(projects_view(&state).await)
 }
 
@@ -1336,11 +1472,26 @@ pub fn terminal_open(
     on_output: Channel<InvokeResponseBody>,
 ) -> Cmd<u32> {
     let layout = state.layout();
-    let cwd = match project {
-        Some(name) => std::path::PathBuf::from(find_project(&layout, &name)?.path),
-        None => layout.www(),
+    let settings = state.settings();
+    let installed = modules::list_installed(&layout);
+    let (cwd, mut dirs) = match project {
+        Some(name) => {
+            let p = find_project(&layout, &name)?;
+            // The runtime version the project chose comes first on PATH.
+            let chosen = settings.projects.get(&name).is_some_and(|c| c.runtime.is_some());
+            let first = match project_runtime(&settings, &installed, &p) {
+                (_, Some(m)) if chosen => terminal::tool_dirs(&layout, &m),
+                _ => Vec::new(),
+            };
+            (std::path::PathBuf::from(p.path), first)
+        }
+        None => (layout.www(), Vec::new()),
     };
-    let dirs = terminal::path_dirs(&layout, &modules::list_installed(&layout), &state.settings().runtimes);
+    for d in terminal::path_dirs(&layout, &installed, &settings.runtimes) {
+        if !dirs.contains(&d) {
+            dirs.push(d);
+        }
+    }
     terms.open(
         &cwd,
         &dirs,

@@ -5,6 +5,20 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Added
+
+- Projects no longer have to be PHP: when creating one, pick its type
+  (Static, PHP, Node.js, or Python) from the installed modules, with starter
+  files that run right away.
+- Node.js and Python projects open at `<name>.test` through their app's port
+  (hot reload included), and each project can choose its runtime version;
+  the project terminal uses that version.
+
+### Changed
+
+- A project's type, runtime version, and port can be changed right on its
+  card. Existing projects keep working as before.
+
 ## [0.5.0] - 2026-12-06
 
 ### Removed
