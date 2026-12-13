@@ -5,6 +5,8 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-13
+
 ### Changed
 
 - The module list's signing key has changed. Update to this version so new

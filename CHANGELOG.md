@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.7.1] - 2026-12-13
+
 ### Diubah
 
 - Kunci tanda tangan daftar modul diganti. Perbarui ke versi ini agar modul
