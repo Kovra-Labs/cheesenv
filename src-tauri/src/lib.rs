@@ -104,6 +104,9 @@ pub fn run() {
                 let state = handle.state::<AppState>();
                 retired::cleanup(&state);
                 runtimes::refresh(&state.layout(), &state.settings().runtimes);
+                // An entry made by an older version is rewritten in the current form.
+                let shim_dir = state.layout().shim_dir();
+                std::thread::spawn(move || global_path::refresh(&shim_dir));
             }
 
             // Auto-start services flagged by the user (PRD §4 service manager).
@@ -168,6 +171,9 @@ pub fn run() {
             commands::global_path_status,
             commands::add_to_path,
             commands::remove_from_path,
+            commands::path_report,
+            commands::use_system_tools,
+            commands::open_env_editor,
             commands::install_vc_redist,
             commands::panels_status,
             commands::enable_long_paths,

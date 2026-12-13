@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -47,6 +47,9 @@ pub struct Settings {
     pub services: BTreeMap<String, ServiceSettings>,
     /// Default version per runtime module (e.g. `node` → `26.13.1`).
     pub runtimes: BTreeMap<String, String>,
+    /// Modules whose commands the user keeps from an install outside CheesEnv
+    /// (asked when adding them to PATH finds one).
+    pub system_tools: BTreeSet<String>,
     /// Kind, runtime version and app port per project folder.
     pub projects: BTreeMap<String, ProjectSettings>,
     /// Older settings: PHP release line per project, moved into `projects` on load.
@@ -68,6 +71,7 @@ impl Default for Settings {
             terminal_keys: BTreeMap::new(),
             services: BTreeMap::new(),
             runtimes: BTreeMap::new(),
+            system_tools: BTreeSet::new(),
             projects: BTreeMap::new(),
             project_php: BTreeMap::new(),
         }

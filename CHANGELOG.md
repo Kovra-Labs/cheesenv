@@ -26,6 +26,36 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Ditambahkan
+
+- Runtime Go (1.27 dan 1.26) di Pusat Module, dengan perintah `go` dan
+  `gofmt` yang bisa ditambahkan ke PATH.
+- Saat menambahkan perintah ke PATH dan komputer sudah punya versi lain
+  (mis. Node.js dari sistem), kamu bisa memilih memakai yang sudah ada atau
+  yang dari CheesEnv; lokasi dan versinya ditampilkan.
+- Setelah ditambahkan ke PATH, CheesEnv memeriksa program mana yang benar-benar
+  dijalankan terminal baru, dan memberi tahu bila masih kalah oleh program lain.
+
+### Diubah
+
+- Pusat Module langsung menampilkan semua versi di setiap module, tanpa tombol
+  "Pilih versi".
+- Filter Pusat Module cukup "Semua" dan "Terpasang".
+- Perintah CheesEnv kini selalu berada paling depan di PATH: juga di login
+  shell zsh, sh/dash, dan aplikasi desktop Linux, tanpa entri ganda di shell
+  bersarang.
+
+### Diperbaiki
+
+- `git` di macOS dan Linux kini bisa clone, fetch, dan push lewat HTTPS.
+- `pip` dari Python di Windows kini bisa ditambahkan ke PATH dan dipakai
+  (instalasi lama ikut diperbaiki).
+
+### Keamanan
+
+- File start-up shell yang berupa symlink (dotfiles) atau privat (mis. izin
+  600) tetap seperti semula saat PATH diubah.
+
 ## [0.6.1] - 2026-12-07
 
 ### Diperbaiki

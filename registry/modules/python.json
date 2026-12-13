@@ -95,10 +95,13 @@
     "pip": "bin/pip3",
     "pip3": "bin/pip3"
   },
+  "module_files": {
+    "pip.cmd": "@\"%~dp0python.exe\" -m pip %*\r\n"
+  },
   "shims_windows": {
     "python": "python.exe",
     "python3": "python.exe",
-    "pip": "Scripts/pip.exe",
-    "pip3": "Scripts/pip.exe"
+    "pip": "pip.cmd",
+    "pip3": "pip.cmd"
   }
 }

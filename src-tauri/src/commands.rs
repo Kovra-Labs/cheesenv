@@ -144,6 +144,8 @@ pub struct ManifestView {
     companions: Vec<String>,
     /// Commands a version puts on PATH (e.g. `php`, `git`).
     commands: Vec<String>,
+    /// The user keeps the copies of these commands installed outside CheesEnv.
+    uses_system: bool,
     /// Windows: the module needs the Visual C++ Redistributable, which is missing.
     vc_redist_missing: bool,
     versions: Vec<VersionView>,
@@ -165,15 +167,21 @@ pub async fn registry_module(state: State<'_, AppState>, name: String) -> Cmd<Ma
     let entry = find_entry(&state, &name).await?;
     let layout = state.layout();
     let manifest = state.registry(&layout).manifest(&entry).await?;
-    {
+    let changed = {
         let (layout, manifest) = (layout.clone(), manifest.clone());
         tokio::task::spawn_blocking(move || modules::backfill(&layout, &manifest))
             .await
-            .map_err(|e| AppError::Internal(e.to_string()))?;
+            .map_err(|e| AppError::Internal(e.to_string()))?
+    };
+    let default = state.settings().runtimes.get(&name).cloned();
+    // The default version's commands changed: point its shims at the new ones.
+    if let Some(v) = default.as_ref().filter(|v| changed.contains(*v)) {
+        if let Err(e) = modules::load_installed(&layout, &name, v).and_then(|m| runtimes::activate(&layout, &m)) {
+            eprintln!("[cheesenv] shims of {name}@{v}: {e}");
+        }
     }
     let platform = platform_key();
     let installed = modules::list_installed(&layout);
-    let default = state.settings().runtimes.get(&name).cloned();
     let mut versions: Vec<VersionView> = manifest
         .versions
         .iter()
@@ -192,6 +200,7 @@ pub async fn registry_module(state: State<'_, AppState>, name: String) -> Cmd<Ma
     Ok(ManifestView {
         companions: manifest.companions.clone(),
         commands: manifest.platform_shims().keys().cloned().collect(),
+        uses_system: state.settings().system_tools.contains(&name),
         vc_redist_missing,
         name: manifest.name,
         category: manifest.category,
@@ -476,13 +485,17 @@ pub async fn global_path_status(state: State<'_, AppState>) -> Cmd<GlobalPath> {
     global_path_of(&state).await
 }
 
-/// Puts the command folder on the user's PATH (for every terminal) and, when
-/// a module version is given, makes its commands the ones found there.
+/// Puts the command folder first on the user's PATH (for every terminal) and,
+/// when a module version is given, makes its commands the ones found there.
 #[tauri::command]
 pub async fn add_to_path(state: State<'_, AppState>, name: Option<String>, version: Option<String>) -> Cmd<GlobalPath> {
     if let (Some(name), Some(version)) = (name, version) {
         validate_version(&version)?;
-        set_runtime_inner(&state, name, Some(version)).await?;
+        set_runtime_inner(&state, name.clone(), Some(version)).await?;
+        state.update_settings(|s| {
+            s.system_tools.remove(&name);
+            Ok(())
+        })?;
     }
     let dir = state.layout().shim_dir();
     std::fs::create_dir_all(&dir)?;
@@ -490,6 +503,74 @@ pub async fn add_to_path(state: State<'_, AppState>, name: Option<String>, versi
         .await
         .map_err(|e| AppError::Internal(e.to_string()))??;
     global_path_of(&state).await
+}
+
+/// Where a module's commands are found by a new terminal (see `global_path::inspect`).
+#[derive(Serialize)]
+pub struct PathReport {
+    dir: String,
+    /// CheesEnv's command folder is on the user's PATH.
+    on_path: bool,
+    commands: Vec<crate::global_path::CommandPaths>,
+}
+
+/// Arguments that make a module's main command print its version.
+fn version_args(name: &str) -> &'static [&'static str] {
+    match name {
+        "go" => &["version"],
+        _ => &["--version"],
+    }
+}
+
+/// Every copy of a module's commands a new terminal finds, in the order it
+/// searches: before adding them to PATH (copies installed outside CheesEnv),
+/// and after (which one really runs).
+#[tauri::command]
+pub async fn path_report(state: State<'_, AppState>, name: String) -> Cmd<PathReport> {
+    let entry = find_entry(&state, &name).await?;
+    let layout = state.layout();
+    let manifest = state.registry(&layout).manifest(&entry).await?;
+    let commands: Vec<String> = manifest.platform_shims().keys().cloned().collect();
+    if commands.is_empty() {
+        return Err(AppError::InvalidInput(format!("{name} has no commands")));
+    }
+    let main = if commands.contains(&name) { name.clone() } else { commands[0].clone() };
+    let (dir, root) = (layout.shim_dir(), state.settings().data_dir);
+    tokio::task::spawn_blocking(move || {
+        let on_path = crate::global_path::contains(&dir);
+        let commands = crate::global_path::inspect(&dir, &root, &commands, Some((&main, version_args(&name))));
+        PathReport { dir: dir.display().to_string(), on_path, commands }
+    })
+    .await
+    .map_err(|e| AppError::Internal(e.to_string()))
+}
+
+/// Keeps the copies of a module's commands installed outside CheesEnv: its
+/// own commands leave the command folder (the built-in terminal still has them).
+#[tauri::command]
+pub async fn use_system_tools(state: State<'_, AppState>, name: String) -> Cmd<()> {
+    validate_name(&name)?;
+    set_runtime_inner(&state, name.clone(), None).await?;
+    state.update_settings(|s| {
+        s.system_tools.insert(name);
+        Ok(())
+    })
+}
+
+/// Windows: opens the environment variables editor, where the user can see
+/// or reorder the system PATH (CheesEnv never changes it).
+#[tauri::command]
+pub fn open_env_editor() -> Cmd<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("rundll32.exe")
+            .args(["sysdm.cpl,EditEnvironmentVariables"])
+            .creation_flags(0x0800_0000)
+            .spawn()
+            .map_err(|e| AppError::Spawn(format!("rundll32: {e}")))?;
+    }
+    Ok(())
 }
 
 /// Takes the command folder off the user's PATH (the shims stay).

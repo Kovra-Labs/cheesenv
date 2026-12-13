@@ -5,6 +5,36 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Added
+
+- Go runtime (1.27 and 1.26) in the Module Hub, with `go` and `gofmt`
+  commands that can be added to PATH.
+- When adding commands to PATH and the computer already has another copy
+  (for example Node.js from the system), you choose whether to use the
+  existing one or CheesEnv's; its location and version are shown.
+- After adding to PATH, CheesEnv checks which program a new terminal really
+  runs, and tells you when another one still comes first.
+
+### Changed
+
+- The Module Hub shows every module's versions right away, without the
+  "Choose version" button.
+- The Module Hub filters are just "All" and "Installed".
+- CheesEnv's commands now always come first on PATH: also in zsh login
+  shells, sh/dash, and Linux desktop apps, without duplicate entries in nested
+  shells.
+
+### Fixed
+
+- `git` on macOS and Linux can now clone, fetch, and push over HTTPS.
+- Python's `pip` on Windows can now be added to PATH and used (existing
+  installs are fixed too).
+
+### Security
+
+- Shell start-up files that are symlinks (dotfiles) or private (for example
+  mode 600) stay that way when PATH is changed.
+
 ## [0.6.1] - 2026-12-07
 
 ### Fixed

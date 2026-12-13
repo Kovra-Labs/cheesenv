@@ -2,22 +2,32 @@
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import type { UnlistenFn } from '@tauri-apps/api/event';
-import { api, events, type IndexView, type InstallProgress, type ManifestView, type ModuleView } from '../api';
+import {
+  api,
+  events,
+  type FoundProgram,
+  type IndexView,
+  type InstallProgress,
+  type ManifestView,
+  type ModuleView,
+  type PathReport,
+} from '../api';
 import { attempt, errorText, store, toast, trackDownload } from '../store';
 import { categoryLabel, fmtBytes } from '../ui';
 import AppIcon from '../components/AppIcon.vue';
 import CollapseTransition from '../components/CollapseTransition.vue';
 import ModuleLogo from '../components/ModuleLogo.vue';
 
-const INSTALLED = 'installed';
+type Filter = 'all' | 'installed';
+/** A program found on PATH, with the command that found it. */
+type Program = FoundProgram & { command: string };
 
 const { t, locale } = useI18n();
 const index = ref<IndexView | null>(null);
 const loading = ref(false);
 const loadError = ref('');
 const query = ref('');
-const category = ref('all');
-const expanded = ref<string | null>(null);
+const filter = ref<Filter>('all');
 const manifests = reactive<Record<string, ManifestView>>({});
 const progress = reactive<Record<string, InstallProgress>>({});
 const pending = reactive(new Set<string>());
@@ -30,9 +40,16 @@ const vcDialog = ref<HTMLDialogElement | null>(null);
 const vcTarget = ref<{ name: string; version: string } | null>(null);
 const vcBusy = ref(false);
 
+/** Asks before a module's commands go on the global PATH, and which copy to use when one exists already. */
 const pathDialog = ref<HTMLDialogElement | null>(null);
-const pathTarget = ref<{ name: string; version: string; commands: string[] } | null>(null);
-const pathBusy = ref(false);
+const pathTarget = ref<{ name: string; version: string; commands: string[]; existing: Program[]; fromInstall: boolean } | null>(null);
+const pathBusy = ref<'existing' | 'cheesenv' | null>(null);
+
+/** After adding: commands a new terminal still finds elsewhere first. */
+const shadowDialog = ref<HTMLDialogElement | null>(null);
+const shadowed = ref<{ name: string; programs: Program[] } | null>(null);
+
+const isWindows = computed(() => store.info?.platform.startsWith('windows') ?? false);
 
 let unlisten: UnlistenFn | undefined;
 
@@ -42,26 +59,16 @@ const modules = computed(() => {
   const panels = new Set(all.flatMap((m) => m.companions ?? []));
   return all.filter((m) => !panels.has(m.name));
 });
-const categories = computed(() => ['all', ...new Set(modules.value.map((m) => m.category))]);
 const installedCount = computed(() => modules.value.filter((m) => m.installed.length).length);
 const filtered = computed(() => {
   const q = query.value.trim().toLowerCase();
   const matches = (m: ModuleView) =>
     m.name.includes(q) || describe(m).toLowerCase().includes(q) || (m.companions ?? []).some((c) => c.includes(q));
-  return modules.value.filter(
-    (m) =>
-      (category.value === 'all' ||
-        (category.value === INSTALLED ? m.installed.length > 0 : m.category === category.value)) &&
-      (!q || matches(m)),
-  );
+  return modules.value.filter((m) => (filter.value === 'all' || m.installed.length > 0) && (!q || matches(m)));
 });
 
 function describe(m: ModuleView) {
   return m.description[locale.value] ?? m.description.en ?? '';
-}
-
-function chipLabel(c: string) {
-  return c === 'all' ? t('modules.all') : categoryLabel(c);
 }
 
 const key = (name: string, version: string) => `${name}@${version}`;
@@ -87,16 +94,18 @@ async function load(force = false) {
   } finally {
     loading.value = false;
   }
+  loadManifests();
 }
 
-async function toggle(name: string) {
-  if (expanded.value === name) {
-    expanded.value = null;
-    return;
-  }
-  expanded.value = name;
-  if (!manifests[name]) {
-    await attempt(async () => (manifests[name] = await api.registryModule(name)));
+/** Every card lists its versions: their manifests load side by side. */
+function loadManifests() {
+  for (const m of modules.value) {
+    if (!manifests[m.name]) {
+      api.registryModule(m.name).then(
+        (v) => (manifests[m.name] = v),
+        () => {}, // the card keeps its placeholder; an install reports the real problem
+      );
+    }
   }
 }
 
@@ -139,21 +148,75 @@ async function vcChoice(installRedist: boolean) {
   await installNow(target.name, target.version);
 }
 
-/** After installing a module with commands, offers to put them on the global PATH. */
-function offerPath(name: string, version: string) {
-  const m = manifests[name];
-  const v = m?.versions.find((x) => x.version === version);
-  if (!m?.runtime || !v?.installed || v.default) return;
-  pathTarget.value = { name, version, commands: m.commands };
+/** Copies of the module's commands installed outside CheesEnv, one per program. */
+function existingPrograms(report: PathReport): Program[] {
+  const seen = new Set<string>();
+  return report.commands.flatMap((c) =>
+    c.found
+      .filter((f) => f.scope !== 'cheesenv' && !seen.has(f.path) && seen.add(f.path))
+      .map((f) => ({ ...f, command: c.command })),
+  );
+}
+
+/**
+ * Adding a version's commands to the global PATH: when the computer already
+ * has some of them, the user picks which copy terminals use; after an
+ * install, the user is asked first in any case.
+ */
+async function requestPath(name: string, version: string, fromInstall: boolean) {
+  const k = key(name, version);
+  pending.add(k);
+  let existing: Program[] = [];
+  try {
+    existing = existingPrograms(await api.pathReport(name));
+  } catch (e) {
+    console.warn('PATH check failed', e); // adding still works; only the choice is skipped
+  } finally {
+    pending.delete(k);
+  }
+  if (!existing.length && !fromInstall) {
+    await usePath(name, version);
+    return;
+  }
+  pathTarget.value = { name, version, commands: manifests[name]?.commands ?? [], existing, fromInstall };
   pathDialog.value?.showModal();
 }
 
-async function confirmPath() {
+/** Puts the version's commands first on the global PATH, then checks what a new terminal runs. */
+async function usePath(name: string, version: string) {
+  const k = key(name, version);
+  pending.add(k);
+  try {
+    await api.addToPath(name, version);
+    await attempt(async () => (manifests[name] = await api.registryModule(name)));
+    const report = await api.pathReport(name).catch(() => null);
+    const blocked = report?.commands
+      .filter((c) => c.found[0] && c.found[0].scope !== 'cheesenv')
+      .map((c) => ({ ...c.found[0], command: c.command }));
+    if (blocked?.length) {
+      shadowed.value = { name, programs: blocked };
+      shadowDialog.value?.showModal();
+    } else {
+      toast(t('modules.defaultSet', { name, version }));
+    }
+  } catch (e) {
+    toast(errorText(e), 'error');
+  } finally {
+    pending.delete(k);
+  }
+}
+
+async function choosePath(useCheesenv: boolean) {
   const target = pathTarget.value;
   if (!target) return;
-  pathBusy.value = true;
-  await setDefault(target.name, target.version, true);
-  pathBusy.value = false;
+  pathBusy.value = useCheesenv ? 'cheesenv' : 'existing';
+  if (useCheesenv) {
+    await usePath(target.name, target.version);
+  } else if (await attempt(() => api.useSystemTools(target.name))) {
+    toast(t('modules.keptSystem', { name: target.name, path: target.existing[0]?.path ?? '' }));
+    await attempt(async () => (manifests[target.name] = await api.registryModule(target.name)));
+  }
+  pathBusy.value = null;
   pathDialog.value?.close();
 }
 
@@ -170,7 +233,7 @@ async function installNow(name: string, version: string) {
     );
     for (const err of outcome.companion_errors) toast(t('modules.companionFailed', { error: err }), 'error');
     await refreshModule(name);
-    // Companions changed too: refresh their open version lists.
+    // Companions changed too: refresh their version lists.
     for (const c of outcome.companions) if (manifests[c]) await attempt(() => refreshModule(c));
     ok = true;
   } catch (e) {
@@ -179,7 +242,11 @@ async function installNow(name: string, version: string) {
     pending.delete(k);
     delete progress[k];
   }
-  if (ok) offerPath(name, version);
+  // A module with commands: offer the global PATH, unless the user keeps the system's copy.
+  const m = manifests[name];
+  if (ok && m?.runtime && !m.uses_system && !m.versions.find((v) => v.version === version)?.default) {
+    await requestPath(name, version, true);
+  }
 }
 
 function askUninstall(name: string, version: string) {
@@ -188,13 +255,11 @@ function askUninstall(name: string, version: string) {
   uninstallDialog.value?.showModal();
 }
 
-async function setDefault(name: string, version: string, on: boolean) {
+async function unsetDefault(name: string, version: string) {
   const k = key(name, version);
   pending.add(k);
-  // On: the version's commands go into the command folder, which joins the user's PATH.
-  const ok = await attempt(() => (on ? api.addToPath(name, version) : api.setRuntime(name, null)));
-  if (ok) {
-    toast(on ? t('modules.defaultSet', { name, version }) : t('modules.defaultUnset', { name }));
+  if (await attempt(() => api.setRuntime(name, null))) {
+    toast(t('modules.defaultUnset', { name }));
     await attempt(async () => (manifests[name] = await api.registryModule(name)));
   }
   pending.delete(k);
@@ -242,22 +307,14 @@ onUnmounted(() => unlisten?.());
         <input v-model="query" class="input" type="search" :placeholder="t('modules.search')" />
       </label>
       <div class="row" role="group" :aria-label="t('modules.categories')">
-        <button
-          v-for="c in categories"
-          :key="c"
-          class="chip"
-          :class="{ active: category === c }"
-          :aria-pressed="category === c"
-          @click="category = c"
-        >
-          {{ chipLabel(c) }}
+        <button class="chip" :class="{ active: filter === 'all' }" :aria-pressed="filter === 'all'" @click="filter = 'all'">
+          {{ t('modules.all') }} <span class="n">{{ modules.length }}</span>
         </button>
         <button
-          v-if="installedCount"
           class="chip"
-          :class="{ active: category === INSTALLED }"
-          :aria-pressed="category === INSTALLED"
-          @click="category = INSTALLED"
+          :class="{ active: filter === 'installed' }"
+          :aria-pressed="filter === 'installed'"
+          @click="filter = 'installed'"
         >
           <AppIcon name="check" :size="16" />{{ t('modules.installedFilter') }} <span class="n">{{ installedCount }}</span>
         </button>
@@ -286,7 +343,7 @@ onUnmounted(() => unlisten?.());
     </section>
 
     <TransitionGroup v-if="index" tag="section" name="list" class="grid">
-      <article v-for="m in filtered" :key="m.name" class="card mod" :class="{ open: expanded === m.name }">
+      <article v-for="m in filtered" :key="m.name" class="card mod">
         <div class="mod-row">
           <ModuleLogo :name="m.name" :category="m.category" />
           <div class="mod-main">
@@ -295,6 +352,7 @@ onUnmounted(() => unlisten?.());
               <span class="hint">{{ categoryLabel(m.category) }}</span>
               <span v-if="m.update_available" class="badge warn">{{ t('modules.updateAvailable') }}</span>
               <span v-else-if="m.installed.length" class="badge ok"><AppIcon name="check" :size="14" />{{ t('modules.isInstalled') }}</span>
+              <span v-if="manifests[m.name]?.uses_system" class="badge"><AppIcon name="terminal" :size="14" />{{ t('modules.usesSystem', { name: m.name }) }}</span>
             </div>
             <p class="desc">{{ describe(m) }}</p>
             <div class="meta">
@@ -306,75 +364,78 @@ onUnmounted(() => unlisten?.());
               </span>
             </div>
           </div>
-          <button class="btn sm toggle" :class="{ primary: !m.installed.length && expanded !== m.name }" :aria-expanded="expanded === m.name" @click="toggle(m.name)">
-            {{ expanded === m.name ? t('modules.hideVersions') : t('modules.showVersions') }}
-            <AppIcon name="chevron" :size="16" class="chev" />
-          </button>
         </div>
 
-        <CollapseTransition>
-          <div v-if="expanded === m.name" class="versions">
-            <div v-if="!manifests[m.name]" class="skeleton sk-line" />
-            <ul v-else>
-              <li v-for="v in manifests[m.name].versions" :key="v.version">
-                <div class="v-main">
-                  <span class="mono v-name">{{ v.version }}</span>
-                  <span v-if="v.default" class="badge info"><AppIcon name="terminal" :size="14" />{{ t('modules.isDefault') }}</span>
-                  <span v-else-if="v.installed" class="badge ok"><AppIcon name="check" :size="14" />{{ t('modules.isInstalled') }}</span>
-                  <span v-else-if="!v.available" class="hint">{{ t('modules.notAvailable') }}</span>
-                  <span class="v-actions">
-                  <template v-if="manifests[m.name].runtime && v.installed">
-                    <button
-                      v-if="v.default"
-                      class="btn sm ghost"
-                      :disabled="pending.has(key(m.name, v.version))"
-                      @click="setDefault(m.name, v.version, false)"
-                    >
-                      {{ t('modules.unsetDefault') }}
-                    </button>
-                    <button v-else class="btn sm" :disabled="pending.has(key(m.name, v.version))" @click="setDefault(m.name, v.version, true)">
-                      <AppIcon name="terminal" :size="16" />{{ t('modules.makeDefault') }}
-                    </button>
-                  </template>
+        <div class="versions">
+          <div v-if="!manifests[m.name]" class="skeleton sk-line" />
+          <ul v-else>
+            <li v-for="v in manifests[m.name].versions" :key="v.version">
+              <div class="v-main">
+                <span class="mono v-name">{{ v.version }}</span>
+                <span v-if="v.default" class="badge info"><AppIcon name="terminal" :size="14" />{{ t('modules.isDefault') }}</span>
+                <span v-else-if="v.installed" class="badge ok"><AppIcon name="check" :size="14" />{{ t('modules.isInstalled') }}</span>
+                <span v-else-if="!v.available" class="hint">{{ t('modules.notAvailable') }}</span>
+                <span class="v-actions">
+                <template v-if="manifests[m.name].runtime && v.installed">
                   <button
-                    v-if="v.installed"
-                    class="btn sm danger"
+                    v-if="v.default"
+                    class="btn sm ghost"
                     :disabled="pending.has(key(m.name, v.version))"
-                    @click="askUninstall(m.name, v.version)"
+                    @click="unsetDefault(m.name, v.version)"
                   >
-                    <AppIcon name="trash" :size="16" />{{ t('common.uninstall') }}
+                    {{ t('modules.unsetDefault') }}
                   </button>
                   <button
-                    v-else-if="v.available"
-                    class="btn sm primary"
+                    v-else
+                    class="btn sm"
                     :disabled="pending.has(key(m.name, v.version))"
-                    @click="install(m.name, v.version)"
+                    @click="requestPath(m.name, v.version, false)"
                   >
                     <AppIcon
-                      :name="pending.has(key(m.name, v.version)) ? 'restart' : 'download'"
+                      :name="pending.has(key(m.name, v.version)) ? 'restart' : 'terminal'"
                       :size="16"
                       :class="{ spin: pending.has(key(m.name, v.version)) }"
-                    />
-                    {{ pending.has(key(m.name, v.version)) ? t('modules.installing') : t('common.install') }}
+                    />{{ pending.has(key(m.name, v.version)) ? t('modules.checkingPath') : t('modules.makeDefault') }}
                   </button>
-                  </span>
-                </div>
-                <CollapseTransition>
-                  <div v-if="progress[key(m.name, v.version)]" class="prog">
-                    <div class="bar" :class="{ indeterminate: progressPct(progress[key(m.name, v.version)]) === null }">
-                      <span :style="{ width: `${progressPct(progress[key(m.name, v.version)]) ?? 0}%` }" />
-                    </div>
-                    <span class="hint mono">{{ progressText(progress[key(m.name, v.version)]) }}</span>
+                </template>
+                <button
+                  v-if="v.installed"
+                  class="btn sm danger"
+                  :disabled="pending.has(key(m.name, v.version))"
+                  @click="askUninstall(m.name, v.version)"
+                >
+                  <AppIcon name="trash" :size="16" />{{ t('common.uninstall') }}
+                </button>
+                <button
+                  v-else-if="v.available"
+                  class="btn sm primary"
+                  :disabled="pending.has(key(m.name, v.version))"
+                  @click="install(m.name, v.version)"
+                >
+                  <AppIcon
+                    :name="pending.has(key(m.name, v.version)) ? 'restart' : 'download'"
+                    :size="16"
+                    :class="{ spin: pending.has(key(m.name, v.version)) }"
+                  />
+                  {{ pending.has(key(m.name, v.version)) ? t('modules.installing') : t('common.install') }}
+                </button>
+                </span>
+              </div>
+              <CollapseTransition>
+                <div v-if="progress[key(m.name, v.version)]" class="prog">
+                  <div class="bar" :class="{ indeterminate: progressPct(progress[key(m.name, v.version)]) === null }">
+                    <span :style="{ width: `${progressPct(progress[key(m.name, v.version)]) ?? 0}%` }" />
                   </div>
-                </CollapseTransition>
-              </li>
-            </ul>
-            <p v-if="manifests[m.name]?.runtime" class="hint runtime-hint">
-              <AppIcon name="info" :size="16" />
-              <span>{{ t('modules.runtimeHint') }} <RouterLink to="/settings#terminal">{{ t('modules.pathHelp') }}</RouterLink></span>
-            </p>
-          </div>
-        </CollapseTransition>
+                  <span class="hint mono">{{ progressText(progress[key(m.name, v.version)]) }}</span>
+                </div>
+              </CollapseTransition>
+            </li>
+          </ul>
+          <p v-if="manifests[m.name]?.runtime" class="hint runtime-hint">
+            <AppIcon name="info" :size="16" />
+            <span>{{ t('modules.runtimeHint') }} <RouterLink to="/settings#terminal">{{ t('modules.pathHelp') }}</RouterLink></span>
+          </p>
+        </div>
       </article>
     </TransitionGroup>
     <div v-if="index && !filtered.length" class="card empty">
@@ -426,8 +487,8 @@ onUnmounted(() => unlisten?.());
       </form>
     </dialog>
 
-    <dialog ref="pathDialog" class="dialog" @close="pathTarget = null" @cancel="pathBusy && $event.preventDefault()">
-      <form method="dialog" class="dialog-body" @submit.prevent="confirmPath">
+    <dialog ref="pathDialog" class="dialog path-dialog" @close="pathTarget = null" @cancel="pathBusy && $event.preventDefault()">
+      <form method="dialog" class="dialog-body" @submit.prevent="choosePath(true)">
         <div class="dialog-head">
           <span class="tile"><AppIcon name="terminal" :size="22" /></span>
           <div>
@@ -435,12 +496,56 @@ onUnmounted(() => unlisten?.());
             <p>{{ t('modules.pathText', { commands: pathTarget?.commands.join(', ') ?? '' }) }}</p>
           </div>
         </div>
+        <template v-if="pathTarget?.existing.length">
+          <p>{{ t('modules.pathExisting', { name: pathTarget.name }) }}</p>
+          <ul class="programs">
+            <li v-for="p in pathTarget.existing" :key="p.path">
+              <span class="mono cmd">{{ p.command }}</span>
+              <code class="mono path">{{ p.path }}</code>
+              <span v-if="p.version" class="hint mono">{{ p.version }}</span>
+              <span v-if="p.takes_priority" class="badge warn">{{ t('modules.pathSystemFirst') }}</span>
+            </li>
+          </ul>
+          <p class="hint">{{ t('modules.pathExistingHint') }}</p>
+        </template>
         <p class="hint">{{ t('modules.pathFolder') }} <code class="mono">{{ store.info?.bin_dir }}</code></p>
         <div class="dialog-actions">
-          <button type="button" class="btn" :disabled="pathBusy" @click="pathDialog?.close()">{{ t('modules.pathLater') }}</button>
-          <button type="submit" class="btn primary" :disabled="pathBusy">
-            <AppIcon :name="pathBusy ? 'restart' : 'terminal'" :class="{ spin: pathBusy }" />{{ t('modules.makeDefault') }}
+          <button v-if="pathTarget?.fromInstall" type="button" class="btn" :disabled="!!pathBusy" @click="pathDialog?.close()">
+            {{ t('modules.pathLater') }}
           </button>
+          <button v-else type="button" class="btn" :disabled="!!pathBusy" @click="pathDialog?.close()">{{ t('common.cancel') }}</button>
+          <button v-if="pathTarget?.existing.length" type="button" class="btn" :disabled="!!pathBusy" @click="choosePath(false)">
+            <AppIcon v-if="pathBusy === 'existing'" name="restart" class="spin" />{{ t('modules.useExisting') }}
+          </button>
+          <button type="submit" class="btn primary" :disabled="!!pathBusy">
+            <AppIcon :name="pathBusy === 'cheesenv' ? 'restart' : 'terminal'" :class="{ spin: pathBusy === 'cheesenv' }" />
+            {{ pathTarget?.existing.length ? t('modules.useCheesenv') : t('modules.makeDefault') }}
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog ref="shadowDialog" class="dialog path-dialog" @close="shadowed = null">
+      <form method="dialog" class="dialog-body">
+        <div class="dialog-head">
+          <span class="tile"><AppIcon name="alert" :size="22" /></span>
+          <div>
+            <h2>{{ t('modules.shadowTitle', { name: shadowed?.name ?? '' }) }}</h2>
+            <p>{{ t('modules.shadowText') }}</p>
+          </div>
+        </div>
+        <ul class="programs">
+          <li v-for="p in shadowed?.programs ?? []" :key="p.command">
+            <span class="mono cmd">{{ p.command }}</span>
+            <code class="mono path">{{ p.path }}</code>
+          </li>
+        </ul>
+        <p class="hint">{{ isWindows ? t('modules.shadowWindows') : t('modules.shadowUnix') }}</p>
+        <div class="dialog-actions">
+          <button v-if="isWindows" type="button" class="btn" @click="attempt(() => api.openEnvEditor())">
+            <AppIcon name="external" />{{ t('modules.openEnvEditor') }}
+          </button>
+          <button type="submit" class="btn primary">{{ t('common.close') }}</button>
         </div>
       </form>
     </dialog>
@@ -497,11 +602,6 @@ onUnmounted(() => unlisten?.());
   box-shadow: var(--shadow-md);
 }
 
-.mod.open {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px var(--primary-soft);
-}
-
 .desc {
   color: var(--ink-2);
 }
@@ -511,28 +611,6 @@ onUnmounted(() => unlisten?.());
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-}
-
-.toggle {
-  flex: none;
-}
-
-@media (max-width: 720px) {
-  .mod-row {
-    flex-wrap: wrap;
-  }
-
-  .toggle {
-    margin-left: 60px;
-  }
-}
-
-.chev {
-  transition: transform var(--dur-slow) var(--ease);
-}
-
-.open .chev {
-  transform: rotate(180deg);
 }
 
 .versions {
@@ -575,6 +653,44 @@ onUnmounted(() => unlisten?.());
 }
 
 
+
+.path-dialog {
+  width: min(620px, calc(100vw - 32px));
+}
+
+.path-dialog .dialog-body > * {
+  min-width: 0;
+}
+
+.path-dialog .dialog-actions {
+  flex-wrap: wrap;
+}
+
+.programs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.programs li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.programs .cmd {
+  font-weight: 600;
+}
+
+.programs .path {
+  overflow-wrap: anywhere;
+}
 
 .runtime-hint {
   display: flex;

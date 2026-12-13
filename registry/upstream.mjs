@@ -167,6 +167,30 @@ const sources = {
     return { versions };
   },
 
+  /** Go from go.dev, which lists the two supported release lines with their SHA-256 sums. */
+  async go() {
+    const releases = (await json('https://go.dev/dl/?mode=json')).filter((r) => r.stable);
+    const plats = {
+      'linux-x64': ['linux', 'amd64'],
+      'linux-arm64': ['linux', 'arm64'],
+      'macos-x64': ['darwin', 'amd64'],
+      'macos-arm64': ['darwin', 'arm64'],
+      'windows-x64': ['windows', 'amd64'],
+    };
+    const byVersion = new Map(releases.map((r) => [r.version.replace(/^go/, ''), r]));
+    const versions = [];
+    for (const v of newestPerLine([...byVersion.keys()].filter(isStable), minor)) {
+      const assets = {};
+      for (const [key, [os, arch]] of Object.entries(plats)) {
+        const f = byVersion.get(v).files.find((x) => x.kind === 'archive' && x.os === os && x.arch === arch);
+        if (f && /^[0-9a-f]{64}$/.test(f.sha256))
+          assets[key] = asset(`https://go.dev/dl/${f.filename}`, f.sha256, f.filename.endsWith('.zip') ? 'zip' : 'tar.gz', { bin_dir: 'bin' });
+      }
+      versions.push({ version: v, assets });
+    }
+    return { versions };
+  },
+
   async mariadb() {
     const api = 'https://downloads.mariadb.org/rest-api/mariadb/';
     const { major_releases } = await json(api);

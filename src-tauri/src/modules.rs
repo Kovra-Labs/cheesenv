@@ -71,9 +71,10 @@ pub fn save_installed(layout: &Layout, m: &InstalledModule) -> AppResult<()> {
     write_atomic(&path, &serde_json::to_vec_pretty(m)?)
 }
 
-/// Brings installs made before a manifest gained command-line tools up to
-/// date: adds the shims (when every tool is present) and any module file
-/// missing from the folder. Returns the versions that changed.
+/// Brings installs made with an older manifest up to date: any module file
+/// missing from the folder, and the shims when the manifest's command-line
+/// tools changed (once every tool is present). Returns the versions whose
+/// shims changed.
 pub fn backfill(layout: &Layout, manifest: &ModuleManifest) -> Vec<String> {
     let shims = manifest.platform_shims();
     let mut changed = Vec::new();
@@ -84,10 +85,19 @@ pub fn backfill(layout: &Layout, manifest: &ModuleManifest) -> Vec<String> {
             let target = dir.join(file);
             let safe = !Path::new(file).components().any(|c| !matches!(c, std::path::Component::Normal(_)));
             if safe && !target.exists() && target.parent().is_some_and(Path::is_dir) {
-                let _ = write_atomic(&target, render(tpl, &vars).as_bytes());
+                let _ = write_module_file(&target, &render(tpl, &vars));
+            }
+            // Written by an older CheesEnv, which left scripts not executable.
+            #[cfg(unix)]
+            if safe && tpl.starts_with("#!") {
+                use std::os::unix::fs::PermissionsExt;
+                if std::fs::metadata(&target).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 == 0) {
+                    let _ = std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o755));
+                }
             }
         }
-        if m.shims.is_empty() && !shims.is_empty() && shims.values().all(|rel| dir.join(rel).is_file()) {
+        // Also when the manifest's commands changed (e.g. Windows `pip` now runs `python -m pip`).
+        if m.shims != *shims && !shims.is_empty() && shims.values().all(|rel| dir.join(rel).is_file()) {
             m.shims = shims.clone();
             if save_installed(layout, &m).is_ok() {
                 changed.push(m.version.clone());
@@ -95,6 +105,18 @@ pub fn backfill(layout: &Layout, manifest: &ModuleManifest) -> Vec<String> {
         }
     }
     changed
+}
+
+/// Writes a file a manifest adds to its module; a script (`#!`) can be run
+/// directly on Unix, as the PATH shims do.
+fn write_module_file(target: &Path, content: &str) -> AppResult<()> {
+    write_atomic(target, content.as_bytes())?;
+    #[cfg(unix)]
+    if content.starts_with("#!") {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(target, std::fs::Permissions::from_mode(0o755))?;
+    }
+    Ok(())
 }
 
 /// Default port; on macOS/Linux privileged ports fall back to +8000
@@ -249,7 +271,7 @@ pub async fn install(
                 std::fs::create_dir_all(dir)?;
                 ensure_inside(&staging2, dir)?;
             }
-            write_atomic(&target, content.as_bytes())?;
+            write_module_file(&target, content)?;
         }
         std::fs::rename(&staging2, &final2)?;
         Ok(())

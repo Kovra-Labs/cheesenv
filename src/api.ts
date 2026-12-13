@@ -68,6 +68,8 @@ export interface ManifestView {
   companions: string[];
   /** Commands a version puts on PATH (e.g. `php`, `git`). */
   commands: string[];
+  /** The user keeps the copies of these commands installed outside CheesEnv. */
+  uses_system: boolean;
   /** Windows: needs the Visual C++ Redistributable, which is not installed. */
   vc_redist_missing: boolean;
   versions: VersionView[];
@@ -77,6 +79,24 @@ export interface ManifestView {
 export interface GlobalPath {
   dir: string;
   on_path: boolean;
+}
+
+/** A program a new terminal finds on PATH. */
+export interface FoundProgram {
+  path: string;
+  /** `cheesenv`: CheesEnv's command folder; `user` / `system`: installed outside CheesEnv. */
+  scope: 'cheesenv' | 'user' | 'system';
+  /** Still runs before CheesEnv's copy once that is on PATH (Windows: the system PATH). */
+  takes_priority: boolean;
+  /** First line of its `--version` (installs outside CheesEnv only). */
+  version: string | null;
+}
+
+/** Where a module's commands are found by a new terminal, in search order. */
+export interface PathReport {
+  dir: string;
+  on_path: boolean;
+  commands: { command: string; found: FoundProgram[] }[];
 }
 
 export interface InstallOutcome {
@@ -294,6 +314,12 @@ export const api = {
   addToPath: (name: string | null = null, version: string | null = null) =>
     invoke<GlobalPath>('add_to_path', { name, version }),
   removeFromPath: () => invoke<GlobalPath>('remove_from_path'),
+  /** Every copy of a module's commands a new terminal finds (slow: starts the user's shell). */
+  pathReport: (name: string) => invoke<PathReport>('path_report', { name }),
+  /** Keeps the copies installed outside CheesEnv: the module's commands leave the command folder. */
+  useSystemTools: (name: string) => invoke<void>('use_system_tools', { name }),
+  /** Windows: opens the environment variables editor. */
+  openEnvEditor: () => invoke<void>('open_env_editor'),
   installVcRedist: () => invoke<void>('install_vc_redist'),
   /** Windows: whether a built-in panel (pgAdmin) waits for long path support. */
   panelsStatus: () => invoke<{ long_paths_needed: boolean }>('panels_status'),

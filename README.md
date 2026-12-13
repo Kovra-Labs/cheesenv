@@ -39,7 +39,7 @@ CheesEnv runs on Windows, macOS, and Linux. It is free and open source under the
 - **One-click services**: start, stop, or restart one service or all of them, see their status live, and let crashed services restart on their own. Services can start automatically when the app opens.
 - **No port fights**: CheesEnv warns when a port is taken and suggests a free one. Every service listens on your own computer only.
 - **Projects on `.test` domains**: every folder in your projects folder opens at `<folder>.test`: static sites, PHP (a version per project), or Node.js and Python apps, with optional local HTTPS.
-- **Built-in terminal**: tabs with every installed tool (`node`, `php`, `mysql`, `psql`, `redis-cli`, …) ready to use.
+- **Built-in terminal**: tabs with every installed tool (`node`, `php`, `go`, `mysql`, `psql`, `redis-cli`, …) ready to use.
 - **Logs**: grouped by module; filter and follow the output of every service.
 - **System tray**: closing the window keeps your services running; quit from the tray icon to stop them all. Optionally start CheesEnv in the tray when you log in.
 - **Automatic updates** with a list of what changed, shown in your language.
@@ -54,6 +54,7 @@ CheesEnv runs on Windows, macOS, and Linux. It is free and open source under the
 | PHP | Runtime | 8.4, 8.3 | Windows, macOS, Linux |
 | Node.js | Runtime | 26 LTS, 24 LTS | Windows, macOS, Linux |
 | Python | Runtime | 3.15, 3.14 | Windows, macOS, Linux |
+| Go | Runtime | 1.27, 1.26 | Windows, macOS, Linux |
 | Composer (with its own PHP CLI) | Tools | 2 | Windows, macOS, Linux |
 | Git (portable) | Tools | 2.56 | Windows, macOS, Linux |
 | MySQL | Database | 8.4 LTS | Windows, macOS 15+, Linux x64 |
@@ -106,7 +107,14 @@ Every folder in `~/CheesEnv/www` is a project that opens at `<folder>.test`. Cre
 
 ### Tools in your own terminal
 
-After installing a module with commands (Node.js, Python, PHP, Composer, Git), CheesEnv asks whether to add it to your global `PATH`. Say yes and `node`, `php`, `git`, … work in every terminal; you can change this later with **Add to PATH** / **Remove from PATH** in the Module Hub. On Windows the folder goes into your user `PATH` (no admin rights); on macOS and Linux a marked line is added to your shell start-up files. **Settings → Terminal (PATH)** can do the same, or shows a line to add by hand, for example:
+After installing a module with commands (Node.js, Python, Go, PHP, Composer, Git), CheesEnv asks whether to add it to your global `PATH`. Say yes and `node`, `go`, `php`, `git`, … work in every terminal; you can change this later with **Add to PATH** / **Remove from PATH** in the Module Hub.
+
+- **Already installed elsewhere?** When your computer already has the same command (for example Node.js from your package manager), CheesEnv shows where it is and its version, and you choose: **Use the existing one** (CheesEnv leaves it alone) or **Use CheesEnv's**.
+- **Checked for you**: after adding, CheesEnv starts a new shell to see which program really runs, and tells you if another one still comes first.
+- **Windows**: CheesEnv's folder goes first in your user `PATH` (no admin rights), ahead of per-user installs and the Microsoft Store `python` alias. Windows always searches the system `PATH` before the user `PATH`, so a program installed for all users (for example `C:\Program Files\nodejs`) still wins there: CheesEnv tells you, and never changes the system `PATH` itself.
+- **macOS and Linux**: a marked block is added at the end of your shell start-up files (`~/.zshrc`, `~/.zprofile`, `~/.bashrc`, `~/.profile`, fish's `conf.d`). It puts CheesEnv's folder first without duplicates, also after Homebrew, nvm, pyenv or macOS's `path_helper`. On Linux, apps started from the desktop (editors, IDEs) get it too after your next login (`~/.config/environment.d`).
+
+**Settings → Terminal (PATH)** can do the same, or shows a line to add by hand, for example:
 
 ```bash
 export PATH="$HOME/CheesEnv/bin:$PATH"          # bash/zsh: add to ~/.bashrc or ~/.zshrc
@@ -124,7 +132,7 @@ CheesEnv checks for a new version when it starts (you can turn this off in **Set
 
 Everything CheesEnv installs and stores lives in one folder, `~/CheesEnv/`. Your projects are in `~/CheesEnv/www`.
 
-Changes outside that folder are made only after you confirm them: your user `PATH` (when you add a module's commands to it), the hosts file for `.test` domains, CheesEnv's local certificate authority for HTTPS, and on Windows the Microsoft Visual C++ Redistributable. Remove the `PATH` entry with **Settings → Terminal (PATH) → Remove from PATH** before uninstalling.
+Changes outside that folder are made only after you confirm them: your user `PATH` (when you add a module's commands to it: the user `Path` on Windows; on macOS and Linux a marked block in your shell start-up files and, on Linux, `~/.config/environment.d/60-cheesenv.conf`), the hosts file for `.test` domains, CheesEnv's local certificate authority for HTTPS, and on Windows the Microsoft Visual C++ Redistributable. Remove the `PATH` entry with **Settings → Terminal (PATH) → Remove from PATH** before uninstalling.
 
 ## Privacy
 
