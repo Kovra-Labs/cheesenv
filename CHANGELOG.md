@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.7.0] - 2026-12-13
+
 ### Ditambahkan
 
 - Runtime Go (1.27 dan 1.26) di Pusat Module, dengan perintah `go` dan

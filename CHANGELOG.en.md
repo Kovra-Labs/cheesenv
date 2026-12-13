@@ -5,6 +5,8 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
 ### Added
 
 - Go runtime (1.27 and 1.26) in the Module Hub, with `go` and `gofmt`
