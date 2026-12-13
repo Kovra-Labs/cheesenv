@@ -412,7 +412,8 @@ impl Registry<'_> {
     }
 
     /// Loads the signed index: cache if fresh, otherwise network; falls back to
-    /// the cache when offline. Both paths are signature-verified.
+    /// the cache when offline or the download is rejected. Both paths are
+    /// signature-verified.
     pub async fn index(&self, force: bool) -> AppResult<LoadedIndex> {
         let dir = self.layout.registry_cache();
         let idx_path = dir.join("index.json");
@@ -435,8 +436,14 @@ impl Registry<'_> {
                 write_atomic(&idx_path, &data)?;
                 load_cached(&idx_path, &sig_path, false)
             }
-            Err(e @ AppError::Signature(_)) => Err(e),
-            Err(e) => load_cached(&idx_path, &sig_path, true).map_err(|_| e),
+            // A bad signature (e.g. a registry signed with a key this build does
+            // not know yet) never replaces the cache, which is itself verified.
+            Err(e) => {
+                if matches!(e, AppError::Signature(_)) {
+                    eprintln!("[cheesenv] registry index rejected: {e}");
+                }
+                load_cached(&idx_path, &sig_path, true).map_err(|_| e)
+            }
         }
     }
 

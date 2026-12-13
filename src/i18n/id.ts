@@ -117,7 +117,7 @@ export default {
     latest: 'Terbaru {v}',
     updateAvailable: 'Pembaruan tersedia',
     notAvailable: 'Belum tersedia untuk platform ini',
-    stale: 'Offline — menampilkan index tersimpan.',
+    stale: 'Daftar modul terbaru tidak bisa dimuat — menampilkan daftar tersimpan. Periksa koneksi atau perbarui aplikasi.',
     fetchedAt: 'Index diperbarui {t}',
     downloading: 'Mengunduh {p}',
     settingUp: 'Menyiapkan paket (bisa beberapa menit)…',

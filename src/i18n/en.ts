@@ -119,7 +119,7 @@ const en: typeof id = {
     latest: 'Latest {v}',
     updateAvailable: 'Update available',
     notAvailable: 'Not yet available for this platform',
-    stale: 'Offline — showing the saved index.',
+    stale: 'Couldn’t load the latest module list — showing the saved one. Check your connection or update the app.',
     fetchedAt: 'Index updated {t}',
     settingUp: 'Setting up packages (may take a few minutes)…',
     downloading: 'Downloading {p}',

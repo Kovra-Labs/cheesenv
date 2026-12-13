@@ -5,6 +5,13 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Changed
+
+- The module list's signing key has changed. Update to this version so new
+  modules (including Go) and module updates show up in the Module Hub.
+- When the latest module list can't be loaded, the Module Hub keeps showing the
+  saved one instead of an error.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added

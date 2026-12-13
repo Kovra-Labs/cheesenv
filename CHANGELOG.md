@@ -26,6 +26,13 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Diubah
+
+- Kunci tanda tangan daftar modul diganti. Perbarui ke versi ini agar modul
+  baru (termasuk Go) dan pembaruan modul muncul di Pusat Module.
+- Jika daftar modul terbaru tidak bisa dimuat, Pusat Module tetap menampilkan
+  daftar tersimpan, tidak lagi kosong dengan pesan galat.
+
 ## [0.7.0] - 2026-12-13
 
 ### Ditambahkan
