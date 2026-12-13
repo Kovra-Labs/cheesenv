@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-07T03:47:37.600Z",
+  "updated": "2026-12-13T15:29:39.014Z",
   "modules": [
     {
       "name": "apache",
@@ -34,9 +34,21 @@
         "id": "Version control Git (portabel: MinGit di Windows, dugite-native di macOS/Linux)"
       },
       "latest": "2.56.1",
-      "manifest_sha256": "492748c3943903ac0c3cf761e282068f312c1c2211509e28089f30f8036f4809",
+      "manifest_sha256": "092b32d3f7e65eadb997f38cad5d32b0ae325b6a26e22f6c9871a136a6f78dc2",
       "license": "GPL-2.0-only",
       "homepage": "https://git-scm.com"
+    },
+    {
+      "name": "go",
+      "category": "runtime",
+      "description": {
+        "en": "Go programming language toolchain (go, gofmt)",
+        "id": "Toolchain bahasa pemrograman Go (go, gofmt)"
+      },
+      "latest": "1.27.5",
+      "manifest_sha256": "64c6c692e6cae91fd825fb1226739ca914b0e0f83a77fa8d383a6ffc04eb0a99",
+      "license": "BSD-3-Clause",
+      "homepage": "https://go.dev"
     },
     {
       "name": "mariadb",
@@ -163,7 +175,7 @@
         "id": "Interpreter Python beserta pip (build portable)"
       },
       "latest": "3.15.2",
-      "manifest_sha256": "98e967dc58959aa8ecd46305ee013294ad593d4333c017a2090fbd1ef8a13d5d",
+      "manifest_sha256": "382645af27fc031f381cb7d64dfe9fe9d652d10b95126db3d1cd6d6bafb21d31",
       "license": "PSF-2.0",
       "homepage": "https://www.python.org"
     },

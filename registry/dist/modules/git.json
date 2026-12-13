@@ -44,8 +44,26 @@
       }
     }
   ],
+  "module_files": {
+    "git": "#!/bin/sh\n# Runs this portable Git with its own helper programs (https remotes, ...) and\n# repository templates, which its build does not find by itself. Works through\n# the PATH shim (a symlink).\nself=$(readlink \"$0\" 2>/dev/null) || self=$0\ndir=$(dirname \"$self\")\nGIT_EXEC_PATH=\"$dir/libexec/git-core\"\nexport GIT_EXEC_PATH\nif [ -z \"${GIT_TEMPLATE_DIR:-}\" ]; then\n  for arg in \"$@\"; do\n    case $arg in init|clone)\n      # The user's own init.templateDir wins.\n      \"$dir/bin/git\" config --get init.templateDir >/dev/null 2>&1 ||\n        { GIT_TEMPLATE_DIR=\"$dir/share/git-core/templates\"; export GIT_TEMPLATE_DIR; }\n      break ;;\n    esac\n  done\nfi\nexec \"$dir/bin/git\" \"$@\"\n"
+  },
+  "setup": {
+    "commands": [
+      [
+        "{{prefix}}/bin/git",
+        "-c",
+        "alias.cheesenv-setup=!chmod 755 \"./${GIT_PREFIX}git\"",
+        "cheesenv-setup"
+      ],
+      [
+        "{{prefix}}/git",
+        "--version"
+      ]
+    ],
+    "commands_windows": []
+  },
   "shims": {
-    "git": "bin/git"
+    "git": "git"
   },
   "shims_windows": {
     "git": "cmd/git.exe"
