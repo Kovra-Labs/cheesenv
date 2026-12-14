@@ -9,18 +9,18 @@
   },
   "versions": [
     {
-      "version": "9.0.8",
+      "version": "9.0.9",
       "assets": {
         "linux-x64": {
-          "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-9.0.8.tgz",
-          "sha256": "fdc5b3cb7b8fa653b6199854eef4a987bc0f0b7a8c5d7dd38d41e3200a39748c",
+          "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-9.0.9.tgz",
+          "sha256": "e7a4e090f012b2d9f44c4c9f5f035100e1833ea4aa0f2bf5419b52b335cb052c",
           "format": "tar.gz",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-linux-x64.tgz",
-              "sha256": "2f9082b19c3daa4469865cb2d13ba64eea9f5b447371ecd25f175bb99320d575",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-linux-x64.tgz",
+              "sha256": "1af802ab2bc0230487001d1920fd7ef36bce7088812958e24e84d2b42e36c81d",
               "format": "tar.gz",
               "strip": 1,
               "dest": "mongosh"
@@ -28,15 +28,15 @@
           ]
         },
         "linux-arm64": {
-          "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-9.0.8.tgz",
-          "sha256": "345a1ee1312828d6f2c9af6138c608eade9d32e1443092d16dad31c428840cf5",
+          "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-9.0.9.tgz",
+          "sha256": "54e97fc3de99b2d89e1221d44fe4113b223e30931dd5dc791e5ace9dd3b28083",
           "format": "tar.gz",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-linux-arm64.tgz",
-              "sha256": "47ce1c6b6aa22c58118416f6423237093bf67886b56998fae4dd8430b369b667",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-linux-arm64.tgz",
+              "sha256": "1709414191eee59c0066f8b343db25bc342978ba5bff141ce2d77f3d8e0a49bb",
               "format": "tar.gz",
               "strip": 1,
               "dest": "mongosh"
@@ -44,15 +44,15 @@
           ]
         },
         "macos-x64": {
-          "url": "https://fastdl.mongodb.org/osx/mongodb-macos-x86_64-9.0.8.tgz",
-          "sha256": "8e8d7d147ff5cca0ece5acd2097b2ac21cbe096df75a737f756cf4bf99a71d4c",
+          "url": "https://fastdl.mongodb.org/osx/mongodb-macos-x86_64-9.0.9.tgz",
+          "sha256": "de77f5502b2b723cc05214af525024f4f965a3637083d34da8f8b2af7b111fb7",
           "format": "tar.gz",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-darwin-x64.zip",
-              "sha256": "06891d5c7d8a1d24845badab5e4398e63022a12bad5863b25e16ea959d67b2a3",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-darwin-x64.zip",
+              "sha256": "d39425ba9c6cd2d4dadbfe375c03359234cbc17d00fe3ede8190cbabddf634fb",
               "format": "zip",
               "strip": 1,
               "dest": "mongosh"
@@ -60,15 +60,15 @@
           ]
         },
         "macos-arm64": {
-          "url": "https://fastdl.mongodb.org/osx/mongodb-macos-arm64-9.0.8.tgz",
-          "sha256": "8e057ec463a52cfdea4b1b8f5d5108a622d9116dfff76332854b3627db772833",
+          "url": "https://fastdl.mongodb.org/osx/mongodb-macos-arm64-9.0.9.tgz",
+          "sha256": "7d56e21e2f1bc5557baac54baeb77ee43886f4201dff68a7f202178b67145a7c",
           "format": "tar.gz",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-darwin-arm64.zip",
-              "sha256": "d1a226a2fa1eb6c68c7203aea933d2283b1430481fbd68e08967e51feb596ff5",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-darwin-arm64.zip",
+              "sha256": "6da40b1799e4879eecfe32f430ec6e8076c1397860ccb6c7c636d0cf4da4b59e",
               "format": "zip",
               "strip": 1,
               "dest": "mongosh"
@@ -76,15 +76,15 @@
           ]
         },
         "windows-x64": {
-          "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-9.0.8.zip",
-          "sha256": "ee18c81847efebd869564e8ec42ca37b0cac7fe353c321969c5db16c3b7e4e8e",
+          "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-9.0.9.zip",
+          "sha256": "ca8fc7941378a7a18aeffcdf02761b13da0d5affc87972354e42fcdb4463efb8",
           "format": "zip",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-win32-x64.zip",
-              "sha256": "f45e7dd80269c436300e6c8501c13a3f482d8dca47dc2c363c083c939120bcf0",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-win32-x64.zip",
+              "sha256": "9b7123c2992a289632d0f15ad4d2c16dc71d2208a86e953d17afde5eb85fd7bf",
               "format": "zip",
               "strip": 1,
               "dest": "mongosh"
@@ -94,18 +94,18 @@
       }
     },
     {
-      "version": "8.0.38",
+      "version": "8.0.40",
       "assets": {
         "linux-x64": {
-          "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-8.0.38.tgz",
-          "sha256": "760c1e5d34e694392c3f94cf417204ba7c24a157d0617f356ba74f93d5f09cd2",
+          "url": "https://fastdl.mongodb.org/linux/mongodb-linux-x86_64-ubuntu2204-8.0.40.tgz",
+          "sha256": "c2ae5e16cecb334833ba4bd476fbad3e1b12c5bf2015fe0ce1328aed3364910d",
           "format": "tar.gz",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-linux-x64.tgz",
-              "sha256": "2f9082b19c3daa4469865cb2d13ba64eea9f5b447371ecd25f175bb99320d575",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-linux-x64.tgz",
+              "sha256": "1af802ab2bc0230487001d1920fd7ef36bce7088812958e24e84d2b42e36c81d",
               "format": "tar.gz",
               "strip": 1,
               "dest": "mongosh"
@@ -113,15 +113,15 @@
           ]
         },
         "linux-arm64": {
-          "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-8.0.38.tgz",
-          "sha256": "7748067ac32f03afd9b81297f0830f18b597d14a2212e180299f931d84a9fad7",
+          "url": "https://fastdl.mongodb.org/linux/mongodb-linux-aarch64-ubuntu2204-8.0.40.tgz",
+          "sha256": "b43b73c90f589bc3a736c321508855ece83b291037e5edf6a22dc62dc32a5ae1",
           "format": "tar.gz",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-linux-arm64.tgz",
-              "sha256": "47ce1c6b6aa22c58118416f6423237093bf67886b56998fae4dd8430b369b667",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-linux-arm64.tgz",
+              "sha256": "1709414191eee59c0066f8b343db25bc342978ba5bff141ce2d77f3d8e0a49bb",
               "format": "tar.gz",
               "strip": 1,
               "dest": "mongosh"
@@ -129,15 +129,15 @@
           ]
         },
         "macos-x64": {
-          "url": "https://fastdl.mongodb.org/osx/mongodb-macos-x86_64-8.0.38.tgz",
-          "sha256": "2ae70efb0aaa182477a96f5dc9062ec03d048cf98528d87c20328219020c14c1",
+          "url": "https://fastdl.mongodb.org/osx/mongodb-macos-x86_64-8.0.40.tgz",
+          "sha256": "bb835285f84ad9e477c2272e8a33a0772941739a9174f02717047f9f8ea1060b",
           "format": "tar.gz",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-darwin-x64.zip",
-              "sha256": "06891d5c7d8a1d24845badab5e4398e63022a12bad5863b25e16ea959d67b2a3",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-darwin-x64.zip",
+              "sha256": "d39425ba9c6cd2d4dadbfe375c03359234cbc17d00fe3ede8190cbabddf634fb",
               "format": "zip",
               "strip": 1,
               "dest": "mongosh"
@@ -145,15 +145,15 @@
           ]
         },
         "macos-arm64": {
-          "url": "https://fastdl.mongodb.org/osx/mongodb-macos-arm64-8.0.38.tgz",
-          "sha256": "5c372533187a7789b6b2f4d7856f0651557dfbed572dbe5f4c23f43578fc74df",
+          "url": "https://fastdl.mongodb.org/osx/mongodb-macos-arm64-8.0.40.tgz",
+          "sha256": "fce61aed3543cbd0cf1578130742b2df21d384bc7ceae3a310f2109c716bf015",
           "format": "tar.gz",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-darwin-arm64.zip",
-              "sha256": "d1a226a2fa1eb6c68c7203aea933d2283b1430481fbd68e08967e51feb596ff5",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-darwin-arm64.zip",
+              "sha256": "6da40b1799e4879eecfe32f430ec6e8076c1397860ccb6c7c636d0cf4da4b59e",
               "format": "zip",
               "strip": 1,
               "dest": "mongosh"
@@ -161,15 +161,15 @@
           ]
         },
         "windows-x64": {
-          "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.38.zip",
-          "sha256": "85147ae32f9bb9a2e5a0a3875b0ffcc4423ab7a49bc4f75cb4bbc9811883d3de",
+          "url": "https://fastdl.mongodb.org/windows/mongodb-windows-x86_64-8.0.40.zip",
+          "sha256": "24f564e8287ffde78bf7504452ca077f81e3f9f80412fac52b278691da9b2720",
           "format": "zip",
           "strip": 1,
           "bin_dir": "bin",
           "extra": [
             {
-              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.3/mongosh-2.14.3-win32-x64.zip",
-              "sha256": "f45e7dd80269c436300e6c8501c13a3f482d8dca47dc2c363c083c939120bcf0",
+              "url": "https://github.com/mongodb-js/mongosh/releases/download/v2.14.4/mongosh-2.14.4-win32-x64.zip",
+              "sha256": "9b7123c2992a289632d0f15ad4d2c16dc71d2208a86e953d17afde5eb85fd7bf",
               "format": "zip",
               "strip": 1,
               "dest": "mongosh"
