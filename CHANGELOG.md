@@ -26,6 +26,12 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+### Diubah
+
+- CheesEnv pindah ke `github.com/pipsyrs/cheesenv`. Perbarui ke versi ini agar
+  daftar modul terbaru tetap bisa dimuat.
+- Installer dan aplikasi kini mencantumkan pipsyrs sebagai penerbit.
+
 ## [0.7.1] - 2026-12-13
 
 ### Diubah

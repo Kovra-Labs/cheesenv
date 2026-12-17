@@ -5,6 +5,12 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+### Changed
+
+- CheesEnv has moved to `github.com/pipsyrs/cheesenv`. Update to this version
+  so the latest module list keeps loading.
+- The installer and the app now name pipsyrs as the publisher.
+
 ## [0.7.1] - 2026-12-13
 
 ### Changed

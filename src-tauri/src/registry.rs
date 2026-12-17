@@ -384,7 +384,7 @@ fn is_safe_relative(s: &str) -> bool {
 /// its `index.json` must still be signed with `registry.pub`.
 pub const REGISTRY_URL: &str = match option_env!("CHEESENV_REGISTRY_URL") {
     Some(url) => url,
-    None => "https://kovra-labs.github.io/cheesenv",
+    None => "https://pipsyrs.github.io/cheesenv",
 };
 
 pub struct Registry<'a> {

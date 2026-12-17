@@ -30,9 +30,9 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "publisher": "Kovra Labs",
+    "publisher": "pipsyrs",
     "copyright": "Copyright (c) 2026 CheesEnv contributors",
-    "homepage": "https://github.com/Kovra-Labs/cheesenv",
+    "homepage": "https://github.com/pipsyrs/cheesenv",
     "category": "DeveloperTool",
     "shortDescription": "Local development environment manager",
     "license": "MIT",
@@ -54,7 +54,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFBNzYzMzBBMUQ3MTM5MzAKUldRd09YRWRDak4yR2lLTmVobGdNcDNaTzZiaXc2M25uNDVrM3o3RGhCSVFCb3c4VjlXR2d2Z2EK",
       "endpoints": [
-        "https://github.com/Kovra-Labs/cheesenv/releases/latest/download/latest.json"
+        "https://github.com/pipsyrs/cheesenv/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

@@ -4,7 +4,7 @@ CheesEnv's Windows installers are signed through the
 [SignPath Foundation](https://signpath.org) open source program, so Windows
 no longer shows "Unknown publisher". The certificate is issued to
 **SignPath Foundation**, which Windows shows as the verified publisher; the
-installer and the app keep "Kovra Labs" as publisher in their own metadata
+installer and the app keep "pipsyrs" as publisher in their own metadata
 (`bundle.publisher` in `src-tauri/tauri.conf.json`).
 
 Until it is set up, the `sign-windows` job in

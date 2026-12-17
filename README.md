@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Kovra-Labs/cheesenv/releases/latest"><img src="https://img.shields.io/github/v/release/Kovra-Labs/cheesenv?label=download" alt="Latest release"></a>
+  <a href="https://github.com/pipsyrs/cheesenv/releases/latest"><img src="https://img.shields.io/github/v/release/pipsyrs/cheesenv?label=download" alt="Latest release"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey" alt="Windows, macOS, Linux">
 </p>
@@ -75,7 +75,7 @@ On Windows, Apache needs the [Visual C++ Redistributable](https://learn.microsof
 
 ## Install
 
-Download the installer for your system from the [Releases page](https://github.com/Kovra-Labs/cheesenv/releases/latest):
+Download the installer for your system from the [Releases page](https://github.com/pipsyrs/cheesenv/releases/latest):
 
 | System | File | How to install |
 |---|---|---|
@@ -139,7 +139,7 @@ Changes outside that folder are made only after you confirm them: your user `PAT
 CheesEnv has no account, no analytics, and sends no information about you or your projects. It connects to the internet only to:
 
 - check for a new version of the app on GitHub when it starts (turn this off in **Settings**);
-- read the signed module list from `kovra-labs.github.io`;
+- read the signed module list from `pipsyrs.github.io`;
 - download the modules you choose to install from their official sources (for example php.net, nodejs.org, GitHub), and on Windows the Visual C++ Redistributable from Microsoft when you agree to install it.
 
 These servers receive the usual details of a download (your IP address and the file requested) under their own privacy policies.
@@ -152,8 +152,8 @@ Windows installers are built from this repository by GitHub Actions ([`release.y
 
 Team roles:
 
-- Committers and reviewers: [members of Kovra Labs](https://github.com/orgs/Kovra-Labs/people)
-- Approvers: [owners of Kovra Labs](https://github.com/orgs/Kovra-Labs/people?query=role%3Aowner)
+- Committers and reviewers: [pipsyrs](https://github.com/pipsyrs)
+- Approvers: [pipsyrs](https://github.com/pipsyrs)
 
 Privacy: see [Privacy](#privacy).
 
