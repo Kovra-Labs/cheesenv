@@ -5,6 +5,8 @@ Keep both files in step: same versions, same entries.
 
 ## [Unreleased]
 
+## [0.7.2] - 2026-12-17
+
 ### Changed
 
 - CheesEnv has moved to `github.com/pipsyrs/cheesenv`. Update to this version

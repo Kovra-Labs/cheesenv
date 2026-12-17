@@ -26,6 +26,8 @@ Cara menulis:
 
 ## [Belum dirilis]
 
+## [0.7.2] - 2026-12-17
+
 ### Diubah
 
 - CheesEnv pindah ke `github.com/pipsyrs/cheesenv`. Perbarui ke versi ini agar
